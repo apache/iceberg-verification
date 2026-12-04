@@ -45,9 +45,11 @@ conformance is a later phase.
 Fixtures are what everything else is built on. Tooling that runs them may
 follow, and today each consumer writes its own assertions.
 
-This repository validates artifacts, not behavior. Engine query results, live
-protocol behavior, and physical encoding choices such as compression codec and
-file format writer version are out of scope. Any spec-valid encoding is valid.
+This repository validates artifacts, and behavior the spec defines
+definitively, such as a function or transformation and its result. Behavior the
+spec does not fix is out of scope. Engine query results, live protocol
+behavior, and physical encoding choices such as compression codec and file
+format writer version are examples of behavior left open to implementations.
 
 Adoption is by self-election and is incremental. An implementation pins this
 repository to a commit, runs the surfaces it opts into, and bumps that pin
