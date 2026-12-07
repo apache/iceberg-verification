@@ -34,7 +34,7 @@ exactly the rows in the table's `expected/scan.json`. Bytes are not compared.
 
 ## Size
 
-A table should stay under 100 KB. The six here are 16 KB to 31 KB.
+A table should stay under 100 KB. The seven here are 16 KB to 31 KB.
 
 Size tracks commit count, and almost nothing else. A commit costs roughly 12 to
 14 KB, most of it the manifest and manifest list it produces. Rows are close to
@@ -257,6 +257,10 @@ Each table directory holds `expected/scan.json`, with one entry per snapshot:
 64-bit integer rule in `CONTRIBUTING.md`. This is the one departure from the
 single-value serialization, which writes a `long` as a JSON number.
 
+The spec defines no single-value JSON for `variant`, so a variant value is
+written in a tagged form instead: each node is an object with one key that names
+its type. `v3/variant-parquet-data/README.md` defines it.
+
 The rows in each file were produced by a full scan at each snapshot with
 PyIceberg 0.12.0, encoded as above and sorted by `id`. They were checked against
 a read of each snapshot's live data files with no Iceberg library: its manifest
@@ -264,7 +268,11 @@ list, each manifest's entries not marked `DELETED`, and the rows of each data
 file those entries name, read by field ID with any field a file lacks filled from
 its `initial-default`, less the positions any deletion vector that applies to
 it deletes. The rows of `v3/deletion-vector-parquet-data` were instead derived
-from its Input, and a PyIceberg 0.12.0 scan returns the same rows.
+from its Input, and a PyIceberg 0.12.0 scan returns the same rows. The rows of
+`v3/variant-parquet-data` were also derived from its Input, with each object's
+fields sorted by name, and an Iceberg Java 1.11.0 generic scan returns the same
+rows. PyIceberg 0.12.0 cannot load a table
+with a `variant` column.
 
 ## Procedure
 
@@ -279,6 +287,7 @@ Each value is decoded as the type the table schema gives its field ID, and
 compared as that decoded value. The returned rows and `rows` are then compared
 as multisets, because the spec fixes no row order for a scan. List elements keep
 their order. Map entries are compared as a set of key and value pairs, because
-a map fixes no entry order.
+a map fixes no entry order. A `variant` value is compared as its table's README
+describes.
 
 Every difference is reported, naming the table, the snapshot, and the row.
