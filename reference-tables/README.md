@@ -275,6 +275,10 @@ by inheritance where the data file stores null or omits the column.
 64-bit integer rule in `CONTRIBUTING.md`. This is the one departure from the
 single-value serialization, which writes a `long` as a JSON number.
 
+The spec defines no single-value JSON for `variant`, so a variant value is
+written in a tagged form instead: each node is an object with one key that names
+its type. `v3/variant-parquet-data/README.md` defines it.
+
 The rows in each file were produced by a full scan at each snapshot with
 PyIceberg 0.12.0, encoded as above and sorted by `id`. They were checked against
 a read of each snapshot's live data files with no Iceberg library: its manifest
@@ -293,7 +297,11 @@ against the same read with no Iceberg library and against scans with PyIceberg
 0.12.0, Iceberg Java 1.11.0 and 1.12.0, iceberg-go a9e2cc3 and iceberg-rust
 0.11.0. The rows of `v3/row-lineage-parquet-data` were derived from its Input
 and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
-the row lineage columns returns the same rows.
+the row lineage columns returns the same rows. The rows of
+`v3/variant-parquet-data` were also derived from its Input, with each object's
+fields sorted by name, and an Iceberg Java 1.11.0 generic scan returns the same
+rows. PyIceberg 0.12.0 cannot load a table
+with a `variant` column.
 
 ## Procedure
 
@@ -310,6 +318,7 @@ Each value is decoded as the type the table schema gives its field ID, or as
 `long` for the two row lineage field IDs, and compared as that decoded value. The returned rows and `rows` are then compared
 as multisets, because the spec fixes no row order for a scan. List elements keep
 their order. Map entries are compared as a set of key and value pairs, because
-a map fixes no entry order.
+a map fixes no entry order. A `variant` value is compared as its table's README
+describes.
 
 Every difference is reported, naming the table, the snapshot, and the row.
