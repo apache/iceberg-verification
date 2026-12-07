@@ -281,7 +281,8 @@ against scans with PyIceberg 0.12.0 and 7864d4c, Iceberg Java 1.11.0 and 1.12.0,
 and iceberg-go b9a9bd9. The rows of `v2/equality-deletes-parquet-data` were
 derived from its Input in the same way, by the spec's scope rule and null
 matching for equality delete files, and checked against the same read with no
-Iceberg library, applying equality delete files by those rules.
+Iceberg library, applying equality delete files by those rules, and against
+scans with Iceberg Java 1.11.0 and 1.12.0, and iceberg-go 603718b.
 
 ## Procedure
 

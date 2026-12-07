@@ -56,8 +56,9 @@ also deletes it by `ed1`.
 `equality_ids` elements are `int`. A scan only reaches them through the delete
 files it applies, so the scan checks their values but not their physical type.
 The table is unpartitioned, so every delete is global. Equality deletes under a
-partition spec, on float or double columns, and on a column later dropped from
-the table are left out; each needs its own table.
+partition spec, on more than one column, and on a column later dropped from the
+table are left out; each needs its own table. Float and double columns are left
+out because the spec does not allow them as equality delete columns.
 
 ## Input
 

@@ -235,19 +235,17 @@ public class GenerateTables {
       throw new IllegalArgumentException("Position delete files may be added to v2 tables only");
     }
 
-    Map<String, DataFile> live = new HashMap<>();
-    try (CloseableIterable<FileScanTask> tasks = table.newScan().planFiles()) {
-      for (FileScanTask task : tasks) {
-        live.put(tag(task.file()), task.file());
-      }
-    }
-
+    Map<String, DataFile> live = liveDataFiles(table);
     RowDelta delta = table.newRowDelta();
     for (DataFile added : addDataFiles(table, delta, pd)) {
       live.put(tag(added), added);
     }
 
-    String location = table.location() + "/data/" + pd.get("file").asText() + ".parquet";
+    String file = pd.get("file").asText();
+    if (live.containsKey(file)) {
+      throw new IllegalArgumentException("Delete file " + file + " would overwrite a data file");
+    }
+    String location = table.location() + "/data/" + file + ".parquet";
     PositionDeleteWriter<Record> writer =
         Parquet.writeDeletes(table.io().newOutputFile(location))
             .withSpec(table.spec())
@@ -314,8 +312,17 @@ public class GenerateTables {
     Set<String> keys = new HashSet<>();
     for (JsonNode node : ed.get("equality-ids")) {
       int id = node.intValue();
-      if (table.schema().findField(id) == null) {
-        throw new IllegalArgumentException("Unknown equality field ID " + id);
+      // record() fills top-level fields only, so a nested ID would write its parent as null.
+      Types.NestedField field = table.schema().asStruct().field(id);
+      if (field == null) {
+        throw new IllegalArgumentException("Equality field " + id + " is not a top-level column");
+      }
+      // The spec applies the identifier field rules, which allow no float or double columns.
+      Type.TypeID type = field.type().typeId();
+      if (!field.type().isPrimitiveType()
+          || type == Type.TypeID.FLOAT
+          || type == Type.TypeID.DOUBLE) {
+        throw new IllegalArgumentException("Equality field " + id + " has type " + field.type());
       }
       ids.add(id);
       keys.add(String.valueOf(id));
@@ -332,10 +339,17 @@ public class GenerateTables {
       records.add(record(rowSchema.asStruct(), row));
     }
 
+    Map<String, DataFile> live = liveDataFiles(table);
     RowDelta delta = table.newRowDelta();
-    addDataFiles(table, delta, ed);
+    for (DataFile added : addDataFiles(table, delta, ed)) {
+      live.put(tag(added), added);
+    }
 
-    String location = table.location() + "/data/" + ed.get("file").asText() + ".parquet";
+    String file = ed.get("file").asText();
+    if (live.containsKey(file)) {
+      throw new IllegalArgumentException("Delete file " + file + " would overwrite a data file");
+    }
+    String location = table.location() + "/data/" + file + ".parquet";
     EqualityDeleteWriter<Record> writer =
         Parquet.writeDeletes(table.io().newOutputFile(location))
             .createWriterFunc(GenericParquetWriter::create)
@@ -368,6 +382,17 @@ public class GenerateTables {
       }
     }
     return added;
+  }
+
+  /** The current snapshot's live data files, by tag. */
+  static Map<String, DataFile> liveDataFiles(Table table) throws IOException {
+    Map<String, DataFile> live = new HashMap<>();
+    try (CloseableIterable<FileScanTask> tasks = table.newScan().planFiles()) {
+      for (FileScanTask task : tasks) {
+        live.put(tag(task.file()), task.file());
+      }
+    }
+    return live;
   }
 
   /** The Input's name for a data file, which write() puts at data/<tag>.parquet. */
