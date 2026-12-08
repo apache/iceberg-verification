@@ -48,6 +48,8 @@ import org.apache.iceberg.Schema;
 import org.apache.iceberg.SchemaParser;
 import org.apache.iceberg.StructLike;
 import org.apache.iceberg.Table;
+import org.apache.iceberg.TableMetadata;
+import org.apache.iceberg.TableOperations;
 import org.apache.iceberg.TableProperties;
 import org.apache.iceberg.UpdateSchema;
 import org.apache.iceberg.data.GenericRecord;
@@ -152,6 +154,16 @@ public class GenerateTables {
         overwrite(table, commit.get("overwrite"));
         continue;
       }
+      if (commit.has("upgrade-format-version")) {
+        upgradeFormatVersion(table, commit.get("upgrade-format-version").asInt());
+        continue;
+      }
+      if (commit.has("delete-data-file")) {
+        // Rewrites the manifest that holds the file: the file becomes DELETED, its neighbors EXISTING.
+        table.newDelete().deleteFile(liveDataFile(table, commit.get("delete-data-file").asText()))
+            .commit();
+        continue;
+      }
       if (commit.has("rewrite-manifests")) {
         // Merges every live data manifest into one, so its entries are rewritten as EXISTING.
         table.rewriteManifests().clusterBy(file -> "all").commit();
@@ -203,6 +215,22 @@ public class GenerateTables {
     RowDelta delta = table.newRowDelta().validateDataFilesExist(result.referencedDataFiles());
     result.deleteFiles().forEach(delta::addDeletes);
     delta.commit();
+  }
+
+  /**
+   * Upgrades the table's format version in a metadata-only commit. Snapshots written before it keep
+   * the earlier version's manifests, so a v2 table upgraded to v3 holds data files and manifests
+   * with no {@code first_row_id}.
+   */
+  static void upgradeFormatVersion(Table table, int formatVersion) {
+    TableOperations ops = ((HasTableOperations) table).operations();
+    TableMetadata base = ops.current();
+    if (formatVersion <= base.formatVersion()) {
+      throw new IllegalArgumentException(
+          "Cannot upgrade format version " + base.formatVersion() + " to " + formatVersion);
+    }
+    ops.commit(base, base.upgradeToFormatVersion(formatVersion));
+    table.refresh();
   }
 
   /** One schema commit of add-column and update-default actions, with defaults as input values. */

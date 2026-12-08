@@ -55,6 +55,14 @@
       "data-file-format": "parquet",
       "metadata": "v3/row-lineage-parquet-data/metadata/v5.metadata.json",
       "description": "Row lineage. Two appends assign row IDs by inheritance; an overwrite then writes some row IDs and sequence numbers explicitly and leaves others null; a manifest rewrite carries every live data file as an EXISTING entry with an explicit first_row_id."
+    },
+    {
+      "name": "v3/upgraded-row-lineage-parquet-data",
+      "format-version": 3,
+      "written-by": "Iceberg Java 1.11.0",
+      "data-file-format": "parquet",
+      "metadata": "v3/upgraded-row-lineage-parquet-data/metadata/v6.metadata.json",
+      "description": "Row lineage in a table upgraded from v2. Two v2 appends write data files with no first_row_id; after the upgrade to v3, a delete leaves a DELETED entry with a null first_row_id ahead of EXISTING entries with null first_row_id; a v3 append follows."
     }
   ]
 }

@@ -34,7 +34,7 @@ exactly the rows in the table's `expected/scan.json`. Bytes are not compared.
 
 ## Size
 
-A table should stay under 100 KB. The seven here are 16 KB to 68 KB.
+A table should stay under 100 KB. The eight here are 16 KB to 68 KB.
 
 Size tracks commit count, and almost nothing else. A commit costs roughly 12 to
 14 KB, most of it the manifest and manifest list it produces. Rows are close to
@@ -157,8 +157,11 @@ deliberately leaves out and why. The Input section gives the table's format
 version, schema, partition spec, and each commit: the rows of one data file, the
 data files of one append, the row positions of one data file that a deletion
 vector deletes, the updates of a schema change, a data file that replaces
-another in an overwrite, or a rewrite that merges the live data manifests into
-one. The generator reads that input, creates the table with
+another in an overwrite, a rewrite that merges the live data manifests into
+one, an upgrade of the format version, or the deletion of a data file. The
+Input's `format-version` is the version the table is created at, so a table that
+is upgraded is listed in `index.json`, and kept under the directory, for the
+version it ends at. The generator reads that input, creates the table with
 `HadoopTables`, and commits each in turn, writing a deletion vector with Iceberg's
 `BaseDVFileWriter` in a row delta. In a v3 table, a replacing data file's rows
 may also carry the row lineage columns `_row_id` and
@@ -278,7 +281,9 @@ it deletes. The rows of `v3/deletion-vector-parquet-data` were instead derived
 from its Input, and a PyIceberg 0.12.0 scan returns the same rows. The rows of
 `v3/row-lineage-parquet-data` were derived from its Input and the spec's
 inheritance rules, and an Iceberg Java 1.11.0 scan that projects the row lineage
-columns returns the same rows.
+columns returns the same rows. So were the rows of
+`v3/upgraded-row-lineage-parquet-data`, and they were also checked against a
+read with no Iceberg library that assigns `first_row_id` by inheritance.
 
 ## Procedure
 
