@@ -39,6 +39,7 @@ import org.apache.iceberg.DataFile;
 import org.apache.iceberg.FileScanTask;
 import org.apache.iceberg.HasTableOperations;
 import org.apache.iceberg.IcebergBuild;
+import org.apache.iceberg.MetadataColumns;
 import org.apache.iceberg.PartitionKey;
 import org.apache.iceberg.PartitionSpec;
 import org.apache.iceberg.PartitionSpecParser;
@@ -47,6 +48,8 @@ import org.apache.iceberg.Schema;
 import org.apache.iceberg.SchemaParser;
 import org.apache.iceberg.StructLike;
 import org.apache.iceberg.Table;
+import org.apache.iceberg.TableMetadata;
+import org.apache.iceberg.TableOperations;
 import org.apache.iceberg.TableProperties;
 import org.apache.iceberg.UpdateSchema;
 import org.apache.iceberg.data.GenericRecord;
@@ -63,6 +66,7 @@ import org.apache.iceberg.io.DeleteWriteResult;
 import org.apache.iceberg.io.OutputFile;
 import org.apache.iceberg.parquet.Parquet;
 import org.apache.iceberg.types.Type;
+import org.apache.iceberg.types.TypeUtil;
 import org.apache.iceberg.types.Types;
 import org.apache.iceberg.util.JsonUtil;
 
@@ -146,6 +150,25 @@ public class GenerateTables {
         updateSchema(table, commit.get("schema-updates"));
         continue;
       }
+      if (commit.has("overwrite")) {
+        overwrite(table, commit.get("overwrite"));
+        continue;
+      }
+      if (commit.has("upgrade-format-version")) {
+        upgradeFormatVersion(table, commit.get("upgrade-format-version").asInt());
+        continue;
+      }
+      if (commit.has("delete-data-file")) {
+        // Rewrites the manifest that holds the file: the file becomes DELETED, its neighbors EXISTING.
+        table.newDelete().deleteFile(liveDataFile(table, commit.get("delete-data-file").asText()))
+            .commit();
+        continue;
+      }
+      if (commit.has("rewrite-manifests")) {
+        // Merges every live data manifest into one, so its entries are rewritten as EXISTING.
+        table.rewriteManifests().clusterBy(file -> "all").commit();
+        continue;
+      }
       List<Record> records = new ArrayList<>();
       for (JsonNode row : commit.get("rows")) {
         records.add(record(table.schema().asStruct(), row));
@@ -173,20 +196,7 @@ public class GenerateTables {
   /** One deletion vector for the given row positions of a live data file, in a row delta. */
   static void addDeletionVector(Table table, JsonNode dv) throws IOException {
     String tag = dv.get("data-file").asText();
-    DataFile target = null;
-    try (CloseableIterable<FileScanTask> tasks = table.newScan().planFiles()) {
-      for (FileScanTask task : tasks) {
-        if (task.file().location().endsWith("/data/" + tag + ".parquet")) {
-          if (!task.deletes().isEmpty()) {
-            throw new IllegalArgumentException("Data file " + tag + " already has deletes");
-          }
-          target = task.file();
-        }
-      }
-    }
-    if (target == null) {
-      throw new IllegalArgumentException("No live data file " + tag);
-    }
+    DataFile target = liveDataFile(table, tag);
 
     String location = table.location() + "/data/" + tag + "-deletes.puffin";
     BaseDVFileWriter writer =
@@ -205,6 +215,22 @@ public class GenerateTables {
     RowDelta delta = table.newRowDelta().validateDataFilesExist(result.referencedDataFiles());
     result.deleteFiles().forEach(delta::addDeletes);
     delta.commit();
+  }
+
+  /**
+   * Upgrades the table's format version in a metadata-only commit. Snapshots written before it keep
+   * the earlier version's manifests, so a v2 table upgraded to v3 holds data files and manifests
+   * with no {@code first_row_id}.
+   */
+  static void upgradeFormatVersion(Table table, int formatVersion) {
+    TableOperations ops = ((HasTableOperations) table).operations();
+    TableMetadata base = ops.current();
+    if (formatVersion <= base.formatVersion()) {
+      throw new IllegalArgumentException(
+          "Cannot upgrade format version " + base.formatVersion() + " to " + formatVersion);
+    }
+    ops.commit(base, base.upgradeToFormatVersion(formatVersion));
+    table.refresh();
   }
 
   /** One schema commit of add-column and update-default actions, with defaults as input values. */
@@ -244,8 +270,98 @@ public class GenerateTables {
     return value == null ? null : Expressions.lit(value);
   }
 
-  /** A data file belongs to one partition, so every record shares the first record's value. */
+  /** The live data file with the given tag, which must have no deletes. */
+  static DataFile liveDataFile(Table table, String tag) throws IOException {
+    DataFile target = null;
+    try (CloseableIterable<FileScanTask> tasks = table.newScan().planFiles()) {
+      for (FileScanTask task : tasks) {
+        if (task.file().location().endsWith("/data/" + tag + ".parquet")) {
+          if (!task.deletes().isEmpty()) {
+            throw new IllegalArgumentException("Data file " + tag + " already has deletes");
+          }
+          target = task.file();
+        }
+      }
+    }
+    if (target == null) {
+      throw new IllegalArgumentException("No live data file " + tag);
+    }
+    return target;
+  }
+
+  /**
+   * Replaces a live data file with a new one in an overwrite. In a v3 table the new file's rows may
+   * also carry the row lineage columns, {@code _row_id} and {@code _last_updated_sequence_number},
+   * keyed by their reserved field IDs, so a row moved from the old file keeps its row ID. The file
+   * is written with those columns only when a row carries one of them.
+   */
+  static void overwrite(Table table, JsonNode overwrite) throws IOException {
+    DataFile replaced = liveDataFile(table, overwrite.get("replaces").asText());
+    boolean lineage = false;
+    for (JsonNode row : overwrite.get("rows")) {
+      lineage |= row.has(ROW_ID_KEY) || row.has(SEQUENCE_KEY);
+    }
+    Schema schema = table.schema();
+    if (lineage) {
+      int formatVersion = ((HasTableOperations) table).operations().current().formatVersion();
+      if (formatVersion < 3) {
+        throw new IllegalArgumentException(
+            "Row lineage columns need format version 3, not " + formatVersion);
+      }
+      schema =
+          TypeUtil.join(
+              schema,
+              new Schema(MetadataColumns.ROW_ID, MetadataColumns.LAST_UPDATED_SEQUENCE_NUMBER));
+    }
+    List<Record> records = new ArrayList<>();
+    for (JsonNode row : overwrite.get("rows")) {
+      checkCopiedLineage(replaced, row);
+      records.add(record(schema.asStruct(), row));
+    }
+    DataFile file = write(table, schema, overwrite.get("data-file").asText(), records);
+    table.newOverwrite().deleteFile(replaced).addFile(file).commit();
+  }
+
+  static final String ROW_ID_KEY = String.valueOf(MetadataColumns.ROW_ID.fieldId());
+  static final String SEQUENCE_KEY =
+      String.valueOf(MetadataColumns.LAST_UPDATED_SEQUENCE_NUMBER.fieldId());
+
+  /**
+   * A row copied from the replaced file keeps one of the IDs that file was assigned and the file's
+   * data sequence number. That holds when the replaced file takes its row lineage by inheritance,
+   * as every file the generator appends does, so a mistyped Input value fails here rather than in a
+   * consumer.
+   */
+  static void checkCopiedLineage(DataFile replaced, JsonNode row) {
+    JsonNode rowId = row.get(ROW_ID_KEY);
+    if (rowId != null && !rowId.isNull()) {
+      long id = Long.parseLong(rowId.asText());
+      long first = replaced.firstRowId();
+      long last = first + replaced.recordCount() - 1;
+      if (id < first || id > last) {
+        throw new IllegalArgumentException(
+            "_row_id " + id + " is not one of the replaced file's IDs, " + first + " to " + last);
+      }
+    }
+    JsonNode sequence = row.get(SEQUENCE_KEY);
+    if (sequence != null && !sequence.isNull()) {
+      long seq = Long.parseLong(sequence.asText());
+      if (seq != replaced.dataSequenceNumber()) {
+        throw new IllegalArgumentException(
+            "_last_updated_sequence_number " + seq
+                + " is not the replaced file's data sequence number, "
+                + replaced.dataSequenceNumber());
+      }
+    }
+  }
+
   static DataFile write(Table table, String tag, List<Record> records) throws IOException {
+    return write(table, table.schema(), tag, records);
+  }
+
+  /** A data file belongs to one partition, so every record shares the first record's value. */
+  static DataFile write(Table table, Schema schema, String tag, List<Record> records)
+      throws IOException {
     StructLike partition = null;
     if (table.spec().isPartitioned()) {
       InternalRecordWrapper wrapper = new InternalRecordWrapper(table.schema().asStruct());
@@ -265,7 +381,7 @@ public class GenerateTables {
     OutputFile out = table.io().newOutputFile(table.location() + "/data/" + tag + ".parquet");
     DataWriter<Record> writer =
         Parquet.writeData(out)
-            .schema(table.schema())
+            .schema(schema)
             .createWriterFunc(GenericParquetWriter::create)
             .withSpec(table.spec())
             .withPartition(partition)
