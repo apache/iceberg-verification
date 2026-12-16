@@ -242,15 +242,11 @@ public class GenerateTables {
     }
 
     String file = pd.get("file").asText();
-    if (live.containsKey(file)) {
-      throw new IllegalArgumentException("Delete file " + file + " would overwrite a data file");
-    }
     String location = table.location() + "/data/" + file + ".parquet";
     PositionDeleteWriter<Record> writer =
         Parquet.writeDeletes(table.io().newOutputFile(location))
             .withSpec(table.spec())
             .metricsConfig(MetricsConfig.forPositionDelete(table))
-            .overwrite()
             .buildPositionWriter();
 
     // The spec requires entries sorted by file_path, then pos. They are written in Input order, so
@@ -304,8 +300,10 @@ public class GenerateTables {
    * any data files it adds. They share its sequence number, so the delete does not apply to them.
    */
   static void addEqualityDeletes(Table table, JsonNode ed) throws IOException {
-    if (((HasTableOperations) table).operations().current().formatVersion() < 2) {
-      throw new IllegalArgumentException("Equality delete files may not be added to v1 tables");
+    int formatVersion = ((HasTableOperations) table).operations().current().formatVersion();
+    if (formatVersion != 2 && formatVersion != 3) {
+      throw new IllegalArgumentException(
+          "Equality delete files may be added to v2 and v3 tables only");
     }
 
     Set<Integer> ids = new LinkedHashSet<>();
@@ -339,16 +337,10 @@ public class GenerateTables {
       records.add(record(rowSchema.asStruct(), row));
     }
 
-    Map<String, DataFile> live = liveDataFiles(table);
     RowDelta delta = table.newRowDelta();
-    for (DataFile added : addDataFiles(table, delta, ed)) {
-      live.put(tag(added), added);
-    }
+    addDataFiles(table, delta, ed);
 
     String file = ed.get("file").asText();
-    if (live.containsKey(file)) {
-      throw new IllegalArgumentException("Delete file " + file + " would overwrite a data file");
-    }
     String location = table.location() + "/data/" + file + ".parquet";
     EqualityDeleteWriter<Record> writer =
         Parquet.writeDeletes(table.io().newOutputFile(location))
@@ -356,7 +348,6 @@ public class GenerateTables {
             .withSpec(table.spec())
             .rowSchema(rowSchema)
             .equalityFieldIds(new ArrayList<>(ids))
-            .overwrite()
             .buildEqualityWriter();
     try (EqualityDeleteWriter<Record> open = writer) {
       for (Record record : records) {
@@ -464,7 +455,6 @@ public class GenerateTables {
             .createWriterFunc(GenericParquetWriter::create)
             .withSpec(table.spec())
             .withPartition(partition)
-            .overwrite()
             .build();
 
     try (DataWriter<Record> open = writer) {
