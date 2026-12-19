@@ -34,7 +34,7 @@ exactly the rows in the table's `expected/scan.json`. Bytes are not compared.
 
 ## Size
 
-A table should stay under 100 KB. The eight here are 16 KB to 65 KB.
+A table should stay under 100 KB. The nine here are 16 KB to 68 KB.
 
 Size tracks commit count, and almost nothing else. A commit costs roughly 12 to
 14 KB, most of it the manifest and manifest list it produces. Rows are close to
@@ -160,19 +160,24 @@ data files of one append, the row positions of one data file that a deletion
 vector deletes, the row positions of one or more data files that a position
 delete file deletes, optionally with data files added in the same commit, the
 field IDs and rows of an equality delete file, also optionally with data files
-added in the same commit, or the updates of a schema change. The generator reads
-that input, creates the table with `HadoopTables`, and commits each in turn,
-writing a deletion vector with Iceberg's `BaseDVFileWriter` in a row delta, and
-a position delete file with Iceberg's Parquet position delete writer in a row
-delta that also adds the commit's data files, and an equality delete file the
-same way with Iceberg's Parquet equality delete writer. Iceberg Java 1.11.0 does
-not set a position delete file's `referenced_data_file`, so the generator sets
-it when every delete is in one data file and leaves it null otherwise. It writes
-each table directly at the sentinel root, so the absolute paths are correct as
-written and nothing is rewritten. After writing, it prunes earlier
-`metadata.json` files and deletes Hadoop's `.crc` sidecars and
-`version-hint.text`. Output is not byte-reproducible, because Iceberg assigns
-random UUIDs, snapshot IDs and timestamps.
+added in the same commit, the updates of a schema change, a data file that
+replaces another in an overwrite, or a rewrite that merges the live data
+manifests into one. The generator reads that input, creates the table with
+`HadoopTables`, and commits each in turn, writing a deletion vector with Iceberg's
+`BaseDVFileWriter` in a row delta, and a position delete file with Iceberg's
+Parquet position delete writer in a row delta that also adds the commit's data
+files, and an equality delete file the same way with Iceberg's Parquet equality
+delete writer. Iceberg Java 1.11.0 does not set a position delete file's
+`referenced_data_file`, so the generator sets it when every delete is in one data
+file and leaves it null otherwise. In a v3 table, a replacing data file's rows
+may also carry the row lineage columns `_row_id` and
+`_last_updated_sequence_number`, keyed by their reserved field IDs; a copied
+row's values must be ones the replaced file was assigned. It writes each table
+directly at the sentinel root, so the absolute paths are correct as written and
+nothing is rewritten. After writing, it prunes earlier `metadata.json` files and
+deletes Hadoop's `.crc` sidecars and `version-hint.text`. Output is not
+byte-reproducible, because Iceberg assigns random UUIDs, snapshot IDs and
+timestamps.
 
 A table is added by writing its `README.md` and running the generator with the
 `reference-tables` directory and the table's name as arguments, for example
@@ -258,9 +263,16 @@ Each table directory holds `expected/scan.json`, with one entry per snapshot:
 
 - `snapshot-id` is the snapshot scanned.
 - `rows` is every row the scan returns at that snapshot. Each row is a struct of
-  the table schema, written in the spec's
+  the table schema, plus the row lineage columns below where a table tests row
+  lineage, written in the spec's
   [JSON single-value serialization](https://github.com/apache/iceberg/blob/main/format/spec.md#json-single-value-serialization):
   keyed by field ID, with every nested value in the same form.
+
+A v3 table that tests row lineage also writes the
+[row lineage](https://iceberg.apache.org/spec/#row-lineage) metadata columns in
+each row: `_row_id` under `"2147483540"` and `_last_updated_sequence_number`
+under `"2147483539"`, both `long`. Their values are the ones a reader assigns,
+by inheritance where the data file stores null or omits the column.
 
 `snapshot-id` and every `long` value are written as strings, following the
 64-bit integer rule in `CONTRIBUTING.md`. This is the one departure from the
@@ -282,19 +294,24 @@ and iceberg-go b9a9bd9. The rows of `v2/equality-deletes-parquet-data` were
 derived from its Input in the same way, by the spec's scope rule and null
 matching for equality delete files, and checked against the same read with no
 Iceberg library, applying equality delete files by those rules, and against
-scans with Iceberg Java 1.11.0 and 1.12.0, and iceberg-go 603718b.
+scans with Iceberg Java 1.11.0 and 1.12.0, and iceberg-go 603718b. The rows of
+`v3/row-lineage-parquet-data` were derived from its Input and the spec's
+inheritance rules, and an Iceberg Java 1.11.0 scan that projects the row lineage
+columns returns the same rows.
 
 ## Procedure
 
 Each entry in `snapshots` is checked on its own. The table is scanned at that
 snapshot, as in the spec's
 [Point in Time Reads](https://iceberg.apache.org/spec/#point-in-time-reads-time-travel),
-through the implementation's scan API, with no filter and every column projected.
+through the implementation's scan API, with no filter and every column projected,
+and with `_row_id` and `_last_updated_sequence_number` projected too where `rows`
+carries their field IDs.
 Reading the data files directly bypasses scan planning, so it does not satisfy
 the assertion.
 
-Each value is decoded as the type the table schema gives its field ID, and
-compared as that decoded value. The returned rows and `rows` are then compared
+Each value is decoded as the type the table schema gives its field ID, or as
+`long` for the two row lineage field IDs, and compared as that decoded value. The returned rows and `rows` are then compared
 as multisets, because the spec fixes no row order for a scan. List elements keep
 their order. Map entries are compared as a set of key and value pairs, because
 a map fixes no entry order.

@@ -52,9 +52,11 @@ implementation's repository. Open a fixture pull request here when the spec
 fixes an expected valid or rejected value, so that existing and future
 implementations have reference values to verify against.
 
+Behavior the spec defines definitively, such as a function or transformation
+and its result, is in scope. Behavior the spec does not fix is out of scope.
 Engine query results, live catalog protocol behavior, and physical encoding
-choices such as compression codec and file format writer version are out of
-scope. Any spec-valid encoding is valid.
+choices such as compression codec and file format writer version are examples
+of behavior left open to implementations.
 
 ## Choosing a test surface
 
