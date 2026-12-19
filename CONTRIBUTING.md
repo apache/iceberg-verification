@@ -232,6 +232,44 @@ one will need to say how it writes it.
 - **Say whether you are adding or correcting.** A consumer bumping its pin
   needs to know whether a newly failing case is expected.
 
+## AI-assisted contributions
+
+This repository follows the Apache Iceberg
+[guidelines for AI-assisted contributions](https://iceberg.apache.org/contribute/#guidelines-for-ai-assisted-contributions)
+and the
+[ASF Generative Tooling Guidance](https://www.apache.org/legal/generative-tooling.html).
+A commit written with generative tooling carries a `Generated-by: <tool>`
+trailer.
+
+A fixture needs more scrutiny than code, because nothing downstream tests an
+expected value: it is the test. A language model has seen far more
+implementation code than spec text, so the value it proposes is most likely the
+reading of the implementation it has seen most. That is the reading a fixture
+exists to check, not to copy. Treat every input and expected value a tool
+produces as a claim to verify:
+
+- **Check each expected value against the cited clause, not against a tool's
+  output.** A value a tool proposed is unverified until a check independent of
+  that tool and of any one implementation confirms it: the validator, other
+  independently developed tooling, a method such as a TLA+ model, or a person
+  working through the clause. Name the check in the pull request. Quote
+  `clause` from the spec at the commit `spec_ref` links, not from a tool's
+  summary of it.
+- **Report only the cross-checks that were run**, with the implementation, its
+  version and how it was run. A tool's statement that an implementation agrees
+  is not a cross-check.
+- **Leave ambiguity open.** A tool will offer a confident reading of an unclear
+  clause. Raise the clause on dev@ instead, as described in
+  [Cases the spec has not settled](#cases-the-spec-has-not-settled).
+- **Add a case only when it can fail an implementation that the other cases
+  pass.** A tool produces cases cheaply, and cases that exercise the same
+  behavior add review time but no coverage.
+- **A person checks every review comment and reply before it is posted.**
+  Nothing a tool writes is posted to a pull request automatically.
+
+`AGENTS.md` gives coding agents the same rules and points them at the rest of
+this document.
+
 ## Fixture size discipline
 
 Cost is driven by commit count rather than schema width. An Avro manifest has a
