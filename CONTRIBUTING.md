@@ -52,9 +52,11 @@ implementation's repository. Open a fixture pull request here when the spec
 fixes an expected valid or rejected value, so that existing and future
 implementations have reference values to verify against.
 
+Behavior the spec defines definitively, such as a function or transformation
+and its result, is in scope. Behavior the spec does not fix is out of scope.
 Engine query results, live catalog protocol behavior, and physical encoding
-choices such as compression codec and file format writer version are out of
-scope. Any spec-valid encoding is valid.
+choices such as compression codec and file format writer version are examples
+of behavior left open to implementations.
 
 ## Choosing a test surface
 
@@ -268,6 +270,33 @@ to you, but it has to cover:
 - The consumer loop, written so that two implementers cannot read it two ways.
   It has to settle the comparison rule and how a failure is labeled. Pseudocode
   is one way to do that and prose is another.
+
+### Pull request titles
+
+A pull request title starts with a prefix naming the kind of change:
+
+```
+Fixture: Add reference table for primitive types read from Parquet
+```
+
+Pull requests are squash-merged with the title as the commit message, so the
+prefix is how `main`'s history is read by kind.
+
+| Prefix    | Label      | Use for                                                                                    |
+| --------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `Fixture` | `fixtures` | A new surface, new cases or reference tables, or a correction to a committed fixture.      |
+| `Tooling` | `tooling`  | Validators and schemas under `dev/`, the table generator, runners, formatting, `Makefile`. |
+| `CI`      | `ci`       | Workflows under `.github/workflows`.                                                       |
+| `Docs`    | `docs`     | README and CONTRIBUTING changes that change no rule a contributor must follow.             |
+| `Policy`  | `policy`   | Rules a contributor or a fixture must follow, wherever they are written.                   |
+| `Infra`   | `infra`    | `.asf.yaml`, repository settings, and issue and pull request templates.                    |
+
+A change that changes what a contributor must do is `Policy`, otherwise it is
+`Docs`. A pull request that is substantially two kinds lists both, separated by
+a comma, as in `Fixture, Tooling:`. Tooling changes that only support a new
+fixture stay under `Fixture`. Open a draft pull request instead of marking the
+title `[WIP]`. CI checks the title on every pull request and applies the
+label for each prefix.
 
 ## Before opening a pull request
 

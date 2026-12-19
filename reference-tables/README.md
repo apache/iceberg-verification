@@ -34,7 +34,7 @@ exactly the rows in the table's `expected/scan.json`. Bytes are not compared.
 
 ## Size
 
-A table should stay under 100 KB. The six here are 16 KB to 31 KB.
+A table should stay under 100 KB. The seven here are 16 KB to 68 KB.
 
 Size tracks commit count, and almost nothing else. A commit costs roughly 12 to
 14 KB, most of it the manifest and manifest list it produces. Rows are close to
@@ -112,8 +112,37 @@ Consumers read it; the `description` field is documentation and is ignored.
 }
 ```
 
-A table is written once and not regenerated, so `written-by` is per table: the
-corpus holds whatever version was current when each table was added.
+`written-by` is per table: the corpus holds whatever version was current when
+each table was written.
+
+A table may be regenerated to cover more of its Scope, or to correct it.
+
+An addition must keep these invariants:
+
+- The table's Scope must remain the same: an addition may only cover more of
+  what it states.
+- `written-by` must remain the same: the same release must write the table.
+- The Input's existing `commits` must remain the same, in the same order.
+- The Input may gain columns with new field IDs or rows, and must not lose any.
+- Restricted to the field IDs the table had before, every row of the previous
+  `expected/scan.json` must appear in the snapshot that the same commit
+  produces.
+
+A correction must keep these invariants:
+
+- The table's Scope must remain the same.
+- Every change must be to something wrong: the table does not match its Input,
+  or the Input does not match the spec.
+- `written-by` must remain the same, unless the fault is in that release. The
+  new release must then be the table's `written-by` in `index.json`, and its
+  departures from the spec documented.
+- The pull request must name each expected value that changed and the spec rule
+  it now follows.
+
+Any other change must be a new table. Snapshot IDs, UUIDs and file names are
+random, so a regeneration rewrites every file: the Input and
+`expected/scan.json` are the reviewable diff, and the pull request must say
+that the table was regenerated and why.
 
 `GenerateTables.java` writes these tables. It is compiled against
 `org.apache.iceberg:iceberg-core`, `iceberg-data` and `iceberg-parquet` 1.11.0
@@ -121,17 +150,24 @@ and `org.apache.hadoop:hadoop-common` 3.4.1, and parquet-mr 1.17.1 comes with
 `iceberg-parquet`. Its main class is
 `org.apache.iceberg.verification.GenerateTables`. It is not built or run by CI.
 
-Each table directory holds a `README.md` whose Input section gives the table's
-format version, schema, partition spec, and each commit: the rows of one data
-file, the data files of one append, the row positions of one data file that a
-deletion vector deletes, or the updates of a schema change. The generator reads
-that input, creates the table with `HadoopTables`, and commits each in turn,
-writing a deletion vector with Iceberg's `BaseDVFileWriter` in a row delta. It
-writes each table directly at the sentinel root, so the absolute paths are
-correct as written and nothing is rewritten. After writing, it prunes earlier
-`metadata.json` files and deletes Hadoop's `.crc` sidecars and
-`version-hint.text`. Output is not byte-reproducible, because Iceberg assigns
-random UUIDs, snapshot IDs and timestamps.
+Each table directory holds a `README.md` with a Scope section and an Input
+section. Every table makes the assertion above, so the Scope is what sets a
+table apart: it states the reader behavior the table exercises, and what it
+deliberately leaves out and why. The Input section gives the table's format
+version, schema, partition spec, and each commit: the rows of one data file, the
+data files of one append, the row positions of one data file that a deletion
+vector deletes, the updates of a schema change, a data file that replaces
+another in an overwrite, or a rewrite that merges the live data manifests into
+one. The generator reads that input, creates the table with
+`HadoopTables`, and commits each in turn, writing a deletion vector with Iceberg's
+`BaseDVFileWriter` in a row delta. In a v3 table, a replacing data file's rows
+may also carry the row lineage columns `_row_id` and
+`_last_updated_sequence_number`, keyed by their reserved field IDs; a copied
+row's values must be ones the replaced file was assigned. It writes each table directly at the sentinel root,
+so the absolute paths are correct as written and nothing is rewritten. After
+writing, it prunes earlier `metadata.json` files and deletes Hadoop's `.crc`
+sidecars and `version-hint.text`. Output is not byte-reproducible, because Iceberg
+assigns random UUIDs, snapshot IDs and timestamps.
 
 A table is added by writing its `README.md` and running the generator with the
 `reference-tables` directory and the table's name as arguments, for example
@@ -217,9 +253,16 @@ Each table directory holds `expected/scan.json`, with one entry per snapshot:
 
 - `snapshot-id` is the snapshot scanned.
 - `rows` is every row the scan returns at that snapshot. Each row is a struct of
-  the table schema, written in the spec's
+  the table schema, plus the row lineage columns below where a table tests row
+  lineage, written in the spec's
   [JSON single-value serialization](https://github.com/apache/iceberg/blob/main/format/spec.md#json-single-value-serialization):
   keyed by field ID, with every nested value in the same form.
+
+A v3 table that tests row lineage also writes the
+[row lineage](https://iceberg.apache.org/spec/#row-lineage) metadata columns in
+each row: `_row_id` under `"2147483540"` and `_last_updated_sequence_number`
+under `"2147483539"`, both `long`. Their values are the ones a reader assigns,
+by inheritance where the data file stores null or omits the column.
 
 `snapshot-id` and every `long` value are written as strings, following the
 64-bit integer rule in `CONTRIBUTING.md`. This is the one departure from the
@@ -236,19 +279,23 @@ from its Input, and a PyIceberg 0.12.0 scan returns the same rows. The rows of
 `v2/primitive-types-parquet-data` were also derived from its Input, then checked
 against the same read with no Iceberg library and against scans with PyIceberg
 0.12.0, Iceberg Java 1.11.0 and 1.12.0, iceberg-go a9e2cc3 and iceberg-rust
-0.11.0.
+0.11.0. The rows of `v3/row-lineage-parquet-data` were derived from its Input
+and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
+the row lineage columns returns the same rows.
 
 ## Procedure
 
 Each entry in `snapshots` is checked on its own. The table is scanned at that
 snapshot, as in the spec's
 [Point in Time Reads](https://iceberg.apache.org/spec/#point-in-time-reads-time-travel),
-through the implementation's scan API, with no filter and every column projected.
+through the implementation's scan API, with no filter and every column projected,
+and with `_row_id` and `_last_updated_sequence_number` projected too where `rows`
+carries their field IDs.
 Reading the data files directly bypasses scan planning, so it does not satisfy
 the assertion.
 
-Each value is decoded as the type the table schema gives its field ID, and
-compared as that decoded value. The returned rows and `rows` are then compared
+Each value is decoded as the type the table schema gives its field ID, or as
+`long` for the two row lineage field IDs, and compared as that decoded value. The returned rows and `rows` are then compared
 as multisets, because the spec fixes no row order for a scan. List elements keep
 their order. Map entries are compared as a set of key and value pairs, because
 a map fixes no entry order.

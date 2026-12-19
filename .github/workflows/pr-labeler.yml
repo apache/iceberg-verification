@@ -1,0 +1,86 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Applies the label for each title prefix listed in the "Pull request titles"
+# section of CONTRIBUTING.md, and removes prefix labels the title no longer has.
+# Runs from workflow_run because pull_request_target is disabled by ASF infra
+# policy: https://infra.apache.org/github-actions-policy.html
+# The job never checks out the pull request and reads the title through the API.
+name: "Pull Request Labeler"
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: ["Pull request signal"]
+    types: [requested]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Label from title prefix
+    runs-on: ubuntu-24.04
+    if: github.event.workflow_run.event == 'pull_request'
+    permissions:
+      pull-requests: write
+    steps:
+    - name: Sync labels with the title prefix
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+        HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      run: |
+        declare -A label_for=(
+          [Fixture]=fixtures [Tooling]=tooling [CI]=ci
+          [Docs]=docs [Policy]=policy [Infra]=infra
+        )
+        prefixes='Fixture|Tooling|CI|Docs|Policy|Infra'
+        pattern="^((${prefixes})(, (${prefixes}))*): "
+
+        # workflow_run.pull_requests is empty for forks
+        numbers=$(gh api -X GET "repos/${REPO}/pulls" -f state=open -f "head=${HEAD_OWNER}:${HEAD_BRANCH}" --jq '.[].number')
+        for PR_NUMBER in $numbers; do
+          TITLE=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.title')
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo "#${PR_NUMBER}: no valid title prefix, leaving labels unchanged."
+            continue
+          fi
+
+          declare -A wanted=()
+          IFS=',' read -ra kinds <<< "${BASH_REMATCH[1]}"
+          for kind in "${kinds[@]}"; do
+            wanted[${label_for[${kind# }]}]=1
+          done
+
+          current=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/labels" --jq '.[].name')
+          for label in "${label_for[@]}"; do
+            if grep -qxF "$label" <<< "$current"; then
+              if [[ -z "${wanted[$label]:-}" ]]; then
+                echo "#${PR_NUMBER}: removing label: ${label}"
+                gh api -X DELETE "repos/${REPO}/issues/${PR_NUMBER}/labels/${label}" > /dev/null
+              fi
+            elif [[ -n "${wanted[$label]:-}" ]]; then
+              echo "#${PR_NUMBER}: adding label: ${label}"
+              gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/labels" -f "labels[]=${label}" > /dev/null
+            fi
+          done
+          unset wanted
+        done
