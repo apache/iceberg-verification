@@ -250,11 +250,10 @@ produces as a claim to verify:
 
 - **Check each expected value against the cited clause, not against a tool's
   output.** A value a tool proposed is unverified until a check independent of
-  that tool and of any one implementation confirms it: the validator, other
-  independently developed tooling, a method such as a TLA+ model, or a person
-  working through the clause. Name the check in the pull request. Quote
-  `clause` from the spec at the commit `spec_ref` links, not from a tool's
-  summary of it.
+  that tool and of any one implementation confirms it: independently developed
+  tooling, a method such as a TLA+ model, or a person working through the
+  clause. Name the check in the pull request. Quote `clause` from the spec at
+  the commit `spec_ref` links, not from a tool's summary of it.
 - **Report only the cross-checks that were run**, with the implementation, its
   version and how it was run. A tool's statement that an implementation agrees
   is not a cross-check.
