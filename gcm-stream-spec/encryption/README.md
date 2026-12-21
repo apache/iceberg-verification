@@ -131,9 +131,11 @@ sections. The expected file length is
 `8 + plaintext_length + 28 * ceil(plaintext_length / block_length)`: an 8-byte
 header, and a 12-byte nonce and 16-byte tag around each unpadded block.
 
-[`dev/generate-gcm-stream.py`](../../dev/generate-gcm-stream.py) writes these
-cases, and `make reproduce` checks they match it. `make validate` recomputes
-each header, file length and block count from the case input.
+Keys, prefixes and plaintexts are the fixed synthetic values the
+[decryption surface](../decryption/README.md#provenance) uses. The expected
+values follow from the formula above, with no implementation involved.
+`make validate` recomputes each header, file length and block count from the
+case input.
 
 ## Left out on purpose
 

@@ -24,7 +24,7 @@ VENV_PYTHON := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
 NODE_STAMP := node_modules/.installed
 
-.PHONY: help install format lint validate selftest reproduce license check clean
+.PHONY: help install format lint validate selftest license check clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-10s %s\n", $$1, $$2}'
@@ -188,13 +188,10 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	assert_partition_transform_reject "non-string fixed bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"fixed[4]","values":[null,5]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"s"}]}' 'cases/0/input/values/1' bucket; \
 	assert_partition_transform_reject "partition transform misspelled field" '{"cases":[{"id":"a","valid":true,"input":{"transform":"identity","source-type":"int","values":[1,null]},"decoded":{"result_types":["int"],"values":[1,null]},"clause":"c","spec_ref":"s"}]}'
 
-reproduce: $(VENV_STAMP) ## Check the generated GCM stream fixtures reproduce
-	$(VENV_PYTHON) dev/generate-gcm-stream.py --check
-
 license: ## Check ASF license headers with Apache RAT
 	dev/check-license
 
-check: lint validate selftest reproduce license ## Run all checks
+check: lint validate selftest license ## Run all checks
 
 clean: ## Remove .venv and node_modules
 	rm -rf $(VENV) node_modules

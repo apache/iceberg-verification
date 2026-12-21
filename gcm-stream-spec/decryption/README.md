@@ -151,19 +151,50 @@ sections:
 - Each invalid case changes one property of a valid file, which its `clause`
   rules out.
 
-[`dev/generate-gcm-stream.py`](../../dev/generate-gcm-stream.py) builds every
-file with the general-purpose AES-GCM of the `cryptography` package, not with an
-Iceberg implementation. Keys and plaintext are fixed synthetic values. The
-nonces were drawn once from an OS random source and are recorded in the
-generator, so the files reproduce. These keys and nonces are published test
-data and protect nothing.
+The files were written with the `AESGCM` class of Python's `cryptography`
+51.0.1, on Python 3.13.12. No Iceberg implementation was used. Keys,
+prefixes and plaintexts are fixed synthetic values:
 
-`make reproduce` regenerates every file in memory and fails unless the
-committed `.ags1` files match byte for byte and each `cases.json` matches by
-value. `make validate` checks each case's key size against its directory, that
-its file exists, and that a valid case's trusted length is the length its
-header and plaintext imply. Neither runs a reader; consumers run the procedure
-above.
+- Keys are the bytes `00 01 02 ...` up to the key length: 16, 24 or 32 bytes.
+- The binary prefix is `0080FF7F00102030`, and the empty prefix is `""`.
+- Plaintext follows each case's `decoded` rule.
+- Each block's nonce was drawn once from an OS random source. It is stored as
+  the block's first 12 bytes.
+
+These keys and nonces are published test data and protect nothing.
+
+Six files were encrypted directly, each block with AAD `prefix || le32(index)`:
+
+| file | plaintext | prefix | blocks |
+| --- | --- | --- | --- |
+| `aes-128/partial-empty-prefix.ags1` | 17 bytes | empty | 1 |
+| `aes-*/partial-binary-prefix.ags1` | 257 bytes | binary | 1 |
+| `aes-128/one-byte.ags1` | 1 byte | binary | 1 |
+| `aes-128/partial-last-block.ags1` | 1,048,577 bytes | binary | 2 |
+
+Every other file was made from those or by breaking one rule:
+
+| file | how it was made |
+| --- | --- |
+| `one-full-block.ags1` | the first 1,048,612 bytes of `partial-last-block.ags1`: the header and block 0 |
+| `wrong-magic.ags1` | `partial-binary-prefix.ags1` with byte 0 XOR `01`, so the magic reads `@GS1` |
+| `changed-nonce.ags1` | `partial-binary-prefix.ags1` with byte 8, the first nonce byte, XOR `01` |
+| `changed-ciphertext.ags1` | `partial-binary-prefix.ags1` with byte 20, the first ciphertext byte, XOR `01` |
+| `changed-tag.ags1` | `partial-binary-prefix.ags1` with its last byte, the last tag byte, XOR `01` |
+| `truncated-header.ags1` | the first 7 bytes of `partial-binary-prefix.ags1` |
+| `truncated-nonce.ags1` | the first 19 bytes of `partial-binary-prefix.ags1` |
+| `truncated-tag.ags1` | `partial-binary-prefix.ags1` without its last byte |
+| `wrong-block-index.ags1` | the 17-byte plaintext as block 0, encrypted with AAD `prefix || le32(1)` |
+| `missing-aad-suffix.ags1` | the 17-byte plaintext as block 0, encrypted with AAD `prefix` alone |
+
+All of these are in `aes-128/`. `wrong-aad-prefix`, `missing-aad-prefix` and
+`dropped-last-block` reuse an existing file with a different prefix or trusted
+length.
+
+A new or corrected file should be made the same way, and its row added here.
+`make validate` checks each case's key size against its directory, that its
+file exists, and that a valid case's trusted length is the length its header
+and plaintext imply. It does not decrypt; consumers run the procedure above.
 
 ## Left out on purpose
 
