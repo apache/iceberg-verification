@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iceberg.apache.org/verification/cases.gcm-stream-decryption.schema.json",
+  "title": "Conformance cases (gcm-stream-spec/decryption surface extension)",
+  "description": "Extra structural constraints for gcm-stream-spec/decryption. Applied on top of cases.base.schema.json by dev/validate-fixtures.py.",
+  "type": "object",
+  "required": ["cases"],
+  "additionalProperties": false,
+  "properties": {
+    "cases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "required": ["id", "valid", "input", "clause", "spec_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "valid": { "type": "boolean" },
+        "input": { "$ref": "#/$defs/input" },
+        "decoded": { "$ref": "#/$defs/plaintext" },
+        "clause": { "type": "string", "minLength": 1 },
+        "spec_ref": { "type": "string", "pattern": "^format/gcm-stream-spec\\.md#[a-z0-9-]+$" }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["file", "key", "aad_prefix", "file_length"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "pattern": "^[a-z0-9-]+\\.ags1$" },
+        "key": { "$ref": "#/$defs/key" },
+        "aad_prefix": { "$ref": "#/$defs/hex" },
+        "file_length": { "$ref": "#/$defs/length" }
+      }
+    },
+    "plaintext": {
+      "type": "object",
+      "required": ["length", "repeat"],
+      "additionalProperties": false,
+      "properties": {
+        "length": { "$ref": "#/$defs/length" },
+        "repeat": { "allOf": [{ "$ref": "#/$defs/hex" }, { "minLength": 2 }] }
+      }
+    },
+    "key": { "type": "string", "pattern": "^([0-9A-F]{32}|[0-9A-F]{48}|[0-9A-F]{64})$" },
+    "hex": { "type": "string", "pattern": "^([0-9A-F]{2})*$" },
+    "length": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }
+  }
+}

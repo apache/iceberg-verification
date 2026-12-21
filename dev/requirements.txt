@@ -15,5 +15,6 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# Dependencies for the dev/ tooling (fixture validation).
+# Dependencies for the dev/ tooling (fixture validation and generation).
 jsonschema>=4.18,<5
+cryptography>=41

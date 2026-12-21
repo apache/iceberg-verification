@@ -1,0 +1,222 @@
+{
+  "cases": [
+    {
+      "id": "partial-empty-prefix",
+      "valid": true,
+      "input": {
+        "file": "partial-empty-prefix.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "",
+        "file_length": "53"
+      },
+      "decoded": { "length": "17", "repeat": "000102030405060708090A0B0C0D0E0F10" },
+      "clause": "Additional Authenticated Data: The block AAD is a direct concatenation of the prefix and suffix parts.",
+      "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+    },
+    {
+      "id": "partial-binary-prefix",
+      "valid": true,
+      "input": {
+        "file": "partial-binary-prefix.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "293"
+      },
+      "decoded": {
+        "length": "257",
+        "repeat": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDFE0E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0F1F2F3F4F5F6F7F8F9FA"
+      },
+      "clause": "Additional Authenticated Data: The block AAD is a direct concatenation of the prefix and suffix parts.",
+      "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+    },
+    {
+      "id": "one-byte",
+      "valid": true,
+      "input": {
+        "file": "one-byte.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "37"
+      },
+      "decoded": { "length": "1", "repeat": "00" },
+      "clause": "Cipher Block structure: AES GCM Stream encrypts all blocks by the GCM cipher, without padding.",
+      "spec_ref": "format/gcm-stream-spec.md#cipher-block-structure"
+    },
+    {
+      "id": "one-full-block",
+      "valid": true,
+      "input": {
+        "file": "one-full-block.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "1048612"
+      },
+      "decoded": {
+        "length": "1048576",
+        "repeat": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDFE0E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0F1F2F3F4F5F6F7F8F9FA"
+      },
+      "clause": "Cipher Block structure: The last block has a non-zero length <= `BlockLength`.",
+      "spec_ref": "format/gcm-stream-spec.md#cipher-block-structure"
+    },
+    {
+      "id": "partial-last-block",
+      "valid": true,
+      "input": {
+        "file": "partial-last-block.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "1048641"
+      },
+      "decoded": {
+        "length": "1048577",
+        "repeat": "000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F202122232425262728292A2B2C2D2E2F303132333435363738393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F505152535455565758595A5B5C5D5E5F606162636465666768696A6B6C6D6E6F707172737475767778797A7B7C7D7E7F808182838485868788898A8B8C8D8E8F909192939495969798999A9B9C9D9E9FA0A1A2A3A4A5A6A7A8A9AAABACADAEAFB0B1B2B3B4B5B6B7B8B9BABBBCBDBEBFC0C1C2C3C4C5C6C7C8C9CACBCCCDCECFD0D1D2D3D4D5D6D7D8D9DADBDCDDDEDFE0E1E2E3E4E5E6E7E8E9EAEBECEDEEEFF0F1F2F3F4F5F6F7F8F9FA"
+      },
+      "clause": "Additional Authenticated Data: an AAD suffix - the block sequence number in the file, as an int in a 4-byte little-endian form.",
+      "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+    },
+    {
+      "id": "wrong-magic",
+      "valid": false,
+      "input": {
+        "file": "wrong-magic.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "293"
+      },
+      "clause": "File structure: `Magic` is four bytes 0x41, 0x47, 0x53, 0x31 (\"AGS1\", short for: AES GCM Stream, version 1)",
+      "spec_ref": "format/gcm-stream-spec.md#file-structure"
+    },
+    {
+      "id": "changed-nonce",
+      "valid": false,
+      "input": {
+        "file": "changed-nonce.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "293"
+      },
+      "clause": "Cipher Block structure: The output is a ciphertext with the length equal to that of plaintext, and a 16-byte authentication tag used to verify the ciphertext and AAD integrity.",
+      "spec_ref": "format/gcm-stream-spec.md#cipher-block-structure"
+    },
+    {
+      "id": "changed-ciphertext",
+      "valid": false,
+      "input": {
+        "file": "changed-ciphertext.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "293"
+      },
+      "clause": "Cipher Block structure: The output is a ciphertext with the length equal to that of plaintext, and a 16-byte authentication tag used to verify the ciphertext and AAD integrity.",
+      "spec_ref": "format/gcm-stream-spec.md#cipher-block-structure"
+    },
+    {
+      "id": "changed-tag",
+      "valid": false,
+      "input": {
+        "file": "changed-tag.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "293"
+      },
+      "clause": "Cipher Block structure: The output is a ciphertext with the length equal to that of plaintext, and a 16-byte authentication tag used to verify the ciphertext and AAD integrity.",
+      "spec_ref": "format/gcm-stream-spec.md#cipher-block-structure"
+    },
+    {
+      "id": "truncated-header",
+      "valid": false,
+      "input": {
+        "file": "truncated-header.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "7"
+      },
+      "clause": "File structure: `BlockLength` is four bytes (little endian) integer keeping the length of the equal-size split blocks before encryption.",
+      "spec_ref": "format/gcm-stream-spec.md#file-structure"
+    },
+    {
+      "id": "truncated-nonce",
+      "valid": false,
+      "input": {
+        "file": "truncated-nonce.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "19"
+      },
+      "clause": "Cipher Block structure: `nonce` is the AES GCM nonce, with a length of 12 bytes.",
+      "spec_ref": "format/gcm-stream-spec.md#cipher-block-structure"
+    },
+    {
+      "id": "truncated-tag",
+      "valid": false,
+      "input": {
+        "file": "truncated-tag.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "292"
+      },
+      "clause": "Cipher Block structure: `tag` is the AES GCM tag, with a length of 16 bytes.",
+      "spec_ref": "format/gcm-stream-spec.md#cipher-block-structure"
+    },
+    {
+      "id": "wrong-aad-prefix",
+      "valid": false,
+      "input": {
+        "file": "partial-binary-prefix.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102031",
+        "file_length": "293"
+      },
+      "clause": "Additional Authenticated Data: The block AAD is a direct concatenation of the prefix and suffix parts.",
+      "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+    },
+    {
+      "id": "missing-aad-prefix",
+      "valid": false,
+      "input": {
+        "file": "partial-binary-prefix.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "",
+        "file_length": "293"
+      },
+      "clause": "Additional Authenticated Data: The block AAD is a direct concatenation of the prefix and suffix parts.",
+      "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+    },
+    {
+      "id": "wrong-block-index",
+      "valid": false,
+      "input": {
+        "file": "wrong-block-index.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "53"
+      },
+      "clause": "Additional Authenticated Data: an AAD suffix - the block sequence number in the file, as an int in a 4-byte little-endian form.",
+      "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+    },
+    {
+      "id": "missing-aad-suffix",
+      "valid": false,
+      "input": {
+        "file": "missing-aad-suffix.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "53"
+      },
+      "clause": "Additional Authenticated Data: an AAD suffix - the block sequence number in the file, as an int in a 4-byte little-endian form.",
+      "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+    },
+    {
+      "id": "dropped-last-block",
+      "valid": false,
+      "input": {
+        "file": "one-full-block.ags1",
+        "key": "000102030405060708090A0B0C0D0E0F",
+        "aad_prefix": "0080FF7F00102030",
+        "file_length": "1048641"
+      },
+      "clause": "File length: the reader implementations of the AES GCM Stream must use the file length value taken from a trusted source (such as a signed file metadata), and not from the file system.",
+      "spec_ref": "format/gcm-stream-spec.md#file-length"
+    }
+  ]
+}

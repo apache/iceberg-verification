@@ -55,3 +55,5 @@ jobs:
       run: make validate
     - name: Validator self-test
       run: make selftest
+    - name: Reproduce GCM stream fixtures
+      run: make reproduce
