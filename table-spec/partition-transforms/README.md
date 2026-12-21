@@ -104,6 +104,14 @@ the source type is already `int`).
 - `boolean`, `int`, and temporal ordinal results are JSON primitives.
 - `long` values are decimal strings so JSON number handling cannot lose 64-bit
   precision.
+- Non-finite `float` and `double` values are the JSON strings `"NaN"`,
+  `"Infinity"`, and `"-Infinity"`; finite values remain JSON numbers. These
+  strings have special meaning only when the value type is `float` or `double`.
+  The Iceberg specification describes float/double single-value serialization
+  as a JSON number but does not define a form for non-finite values, so these
+  strings are a fixture-format convention like the long-as-string rule.
+  Consumers compare infinities with their sign intact. `"NaN"` matches any NaN
+  without asserting its sign bit or payload.
 - Decimal values are scale-preserving strings. For example, `"14.20"` is not
   rewritten as `"14.2"`.
 - `fixed` and `binary` values are uppercase hexadecimal strings with two digits
@@ -151,6 +159,11 @@ the specified sign-bit rule. The values were independently cross-checked
 against Apache Iceberg Java transform tests and PyIceberg transform tests. Those
 implementations are cross-checks, not the source of truth.
 
+The non-finite `identity` cases follow from the Partition Transforms table,
+which defines `identity` as "Source value, unmodified". They were cross-checked
+by applying the identity transform to each value in Apache Iceberg Java 1.11.0
+and PyIceberg 0.12.0.
+
 Run `make validate` to recompute every `bucket`, `truncate`, `year`, `month`,
 `day`, and `hour` value from its input. Bucket values come from Appendix B's
 type encodings and Murmur3 x86 32-bit hash; truncate values follow Truncate
@@ -177,6 +190,11 @@ int/long hash rule; the checker follows the published vector.
   The pre-epoch nanosecond cases use an exact microsecond value instead.
 - `identity` for `geometry` and `geography`, which the Partition Transforms
   table explicitly excludes.
+- The sign of NaN. There is no `"-NaN"` form, and the treatment of signed NaNs
+  is under discussion in [issue 19040](https://github.com/apache/iceberg/issues/19040)
+  and [proposed spec change 19069](https://github.com/apache/iceberg/pull/19069).
+- Whether `-0.0` is distinguishable from `0.0`, which remains open in
+  [issue 18723](https://github.com/apache/iceberg/issues/18723).
 - `void` for nested values and `variant`. The cases cover the primitive types
   shared with the type surface. `geometry` and `geography` are null-only because
   this surface does not choose a language-neutral geospatial value encoding.

@@ -42,7 +42,21 @@
           "minItems": 1,
           "items": { "$ref": "#/$defs/value" }
         }
-      }
+      },
+      "allOf": [
+        {
+          "$comment": "non-finite float tokens are allowed only for float and double sources",
+          "if": {
+            "properties": { "source_type": { "enum": ["float", "double"] } },
+            "required": ["source_type"]
+          },
+          "then": {
+            "properties": {
+              "values": { "items": { "$ref": "#/$defs/floatValue" } }
+            }
+          }
+        }
+      ]
     },
     "decoded": {
       "type": "object",
@@ -60,7 +74,25 @@
           "minItems": 1,
           "items": { "$ref": "#/$defs/value" }
         }
-      }
+      },
+      "allOf": [
+        {
+          "$comment": "non-finite float tokens are allowed only for float and double results",
+          "if": {
+            "properties": {
+              "result_types": {
+                "contains": { "enum": ["float", "double"] }
+              }
+            },
+            "required": ["result_types"]
+          },
+          "then": {
+            "properties": {
+              "values": { "items": { "$ref": "#/$defs/floatValue" } }
+            }
+          }
+        }
+      ]
     },
     "typeName": {
       "type": "string",
@@ -94,6 +126,16 @@
     },
     "value": {
       "type": ["null", "boolean", "number", "string"]
+    },
+    "floatValue": {
+      "description": "A finite JSON number, null, or one of the fixture strings for a non-finite float or double.",
+      "anyOf": [
+        { "type": ["null", "number"] },
+        { "$ref": "#/$defs/nonFiniteFloat" }
+      ]
+    },
+    "nonFiniteFloat": {
+      "enum": ["NaN", "Infinity", "-Infinity"]
     }
   }
 }
