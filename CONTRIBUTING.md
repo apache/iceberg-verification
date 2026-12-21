@@ -231,6 +231,26 @@ one will need to say how it writes it.
   implementation in the pull request, not in the fixture.
 - **Say whether you are adding or correcting.** A consumer bumping its pin
   needs to know whether a newly failing case is expected.
+- **Cite the spec at a commit.** `spec_ref` links the clause at an
+  apache/iceberg commit SHA, for example
+  `https://github.com/apache/iceberg/blob/<sha>/format/spec.md#<anchor>`, so the
+  text a case was written against can still be read after the spec changes.
+  `clause` quotes that text; cases written before this rule summarize it. The
+  commit must be on the history of apache/iceberg `main`, not on an open pull
+  request or a fork, which GitHub also serves under apache/iceberg links.
+
+## When the spec changes
+
+- **The spec adds a behavior:** add cases pinned to the commit that adds it.
+- **The spec corrects, removes or deprecates a behavior:** keep the cases for
+  what the spec still requires, such as a reader accepting a deprecated form,
+  and correct or remove the rest in a pull request that says so. Pin
+  `spec_ref` to the new commit.
+- **The behavior differs by format version:** keep a case for each version,
+  with the version in the case's input.
+
+A consumer that needs the cases as they were pins an earlier commit of this
+repository.
 
 ## Fixture size discipline
 

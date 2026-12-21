@@ -19,7 +19,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -1, -2, 0, 264407, 264408, 420034] },
       "clause": "Partition Transforms: extract a timestamp hour, as hours from 1970-01-01 00:00:00",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "hour-timestamptz",
@@ -42,7 +42,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -1, -2, 0, 264407, 264408, 420034, 420034, 420033] },
       "clause": "Partition Transforms: timestamp-with-zone hour uses the instant across equivalent offsets and a local-date crossing",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "hour-timestamp-ns",
@@ -63,7 +63,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -1, -2, 0, 264407, 264408, 420034] },
       "clause": "Partition Transforms: extract a nanosecond timestamp hour, as hours from the Unix epoch",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "hour-timestamptz-ns",
@@ -86,7 +86,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -1, -2, 0, 264407, 264408, 420034, 420034, 420033] },
       "clause": "Partition Transforms: zoned nanosecond timestamp hour uses the instant across offsets",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     }
   ]
 }

@@ -255,7 +255,7 @@ Each table directory holds `expected/scan.json`, with one entry per snapshot:
 - `rows` is every row the scan returns at that snapshot. Each row is a struct of
   the table schema, plus the row lineage columns below where a table tests row
   lineage, written in the spec's
-  [JSON single-value serialization](https://github.com/apache/iceberg/blob/main/format/spec.md#json-single-value-serialization):
+  [JSON single-value serialization](https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#json-single-value-serialization):
   keyed by field ID, with every nested value in the same form.
 
 A v3 table that tests row lineage also writes the

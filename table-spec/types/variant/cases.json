@@ -7,14 +7,14 @@
       "decoded": { "type": "variant" },
       "canonical": "variant",
       "clause": "Semi-structured Types: variant added in v3; Appendix C canonical string",
-      "spec_ref": "format/spec.md#appendix-c-json-serialization"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
     },
     {
       "id": "variant-with-params",
       "valid": false,
       "input": "variant(x)",
       "clause": "Appendix C: variant is a bare type name and takes no parameters",
-      "spec_ref": "format/spec.md#appendix-c-json-serialization"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
     }
   ]
 }
