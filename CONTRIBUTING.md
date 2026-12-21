@@ -238,8 +238,8 @@ This repository follows the Apache Iceberg
 [guidelines for AI-assisted contributions](https://iceberg.apache.org/contribute/#guidelines-for-ai-assisted-contributions)
 and the
 [ASF Generative Tooling Guidance](https://www.apache.org/legal/generative-tooling.html).
-A commit written with generative tooling carries a `Generated-by: <tool>`
-trailer.
+A commit written with generative tooling carries a
+`Generated-by: <tool> <version>` trailer.
 
 A fixture needs more scrutiny than code, because nothing downstream tests an
 expected value: it is the test. A language model has seen far more
@@ -264,7 +264,8 @@ produces as a claim to verify:
   pass.** A tool produces cases cheaply, and cases that exercise the same
   behavior add review time but no coverage.
 - **A person checks every review comment and reply before it is posted.**
-  Nothing a tool writes is posted to a pull request automatically.
+  Nothing a tool writes is posted to a pull request automatically. A person
+  opens every issue, pull request and dev@ post.
 
 `AGENTS.md` gives coding agents the same rules and points them at the rest of
 this document.
