@@ -18,8 +18,10 @@
 # under the License.
 """Validate conformance fixtures against schemas and surface-specific rules.
 
-Each cases.json is validated against the base structural schema and its surface
-schema, when present; case ids must be unique within a surface.
+Each table-spec cases.json is validated against the base structural schema and
+its surface schema, when present. each rest-spec/update-table cases.json is validated
+against its own schema in place of the base schema. Case ids must be unique
+within a surface.
 """
 
 import glob
@@ -50,6 +52,11 @@ def _rel(path):
 def _is_types_surface(path):
     p = _rel(path)
     return "/table-spec/types/" in p or p.startswith("table-spec/types/")
+
+
+def _is_rest_update_table_surface(path):
+    p = _rel(path)
+    return "/rest-spec/update-table/" in p or p.startswith("rest-spec/update-table/")
 
 
 def _is_partition_transforms_surface(path):
@@ -507,6 +514,39 @@ def _computed_value_errors(path, doc):
     return errors
 
 
+def _update_table_errors(path, doc):
+    """Check the cross-field rules of rest-spec/update-table that the schema cannot state.
+
+    Returns:
+        One message per `set-snapshot-ref` naming a snapshot that no `add-snapshot`
+        earlier in the case, or in the same request, adds, and one per allowed
+        outcome without one response per request.
+    """
+    errors = []
+    for index, case in enumerate(doc["cases"]):
+        label = f"{path}: cases/{index} ({case['id']})"
+        added = set()
+        operations = [("setup", op) for op in case["input"]["setup"]]
+        operations += [("requests", op) for op in case["input"]["requests"]]
+        positions = {"setup": 0, "requests": 0}
+        for part, operation in operations:
+            position = positions[part]
+            positions[part] += 1
+            if operation["operationId"] != "updateTable":
+                continue
+            for update in operation["request"]["updates"]:
+                if update["action"] == "add-snapshot":
+                    added.add(update["snapshot"]["snapshot-id"])
+                elif update["action"] == "set-snapshot-ref" and update["snapshot-id"] not in added:
+                    errors.append(
+                        f"{label} {part}/{position}: set-snapshot-ref names snapshot "
+                        f"{update['snapshot-id']}, which no add-snapshot adds"
+                    )
+        if any(len(o["responses"]) != len(case["input"]["requests"]) for o in case["allowed"]):
+            errors.append(f"{label}: each allowed outcome needs one response per request")
+    return errors
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     base_validator = jsonschema.Draft202012Validator(_load_schema("cases.base.schema.json"))
@@ -515,7 +555,14 @@ def main():
         _load_schema("cases.partition-transforms.schema.json")
     )
 
-    files = sorted(glob.glob(f"{root}/table-spec/**/cases.json", recursive=True))
+    rest_update_table_validator = jsonschema.Draft202012Validator(
+        _load_schema("cases.rest-update-table.schema.json")
+    )
+
+    files = sorted(
+        glob.glob(f"{root}/table-spec/**/cases.json", recursive=True)
+        + glob.glob(f"{root}/rest-spec/**/cases.json", recursive=True)
+    )
     if not files:
         print("no cases.json files found", file=sys.stderr)
         return 1
@@ -532,7 +579,7 @@ def main():
             continue
 
         file_error_count = len(errors)
-        validators = [base_validator]
+        validators = [rest_update_table_validator if _is_rest_update_table_surface(path) else base_validator]
         if _is_types_surface(path):
             validators.append(types_validator)
         if _is_partition_transforms_surface(path):
@@ -549,12 +596,17 @@ def main():
                 )
             )
 
+        if _is_rest_update_table_surface(path) and len(errors) == file_error_count:
+            errors.extend(_update_table_errors(path, doc))
+
         cases = doc.get("cases") if isinstance(doc, dict) else None
         if isinstance(cases, list):
-            # ids are unique per surface (the top-level dir under table-spec), so a
+            # ids are unique per surface (the dir under table-spec or rest-spec), so a
             # future surface may reuse names like int/string/timestamp.
             parts = _rel(os.path.relpath(path, root)).split("/")
-            surface = parts[parts.index("table-spec") + 1] if "table-spec" in parts and parts.index("table-spec") + 1 < len(parts) else parts[0]
+            spec_root = next((p for p in ("table-spec", "rest-spec") if p in parts), None)
+            index = parts.index(spec_root) + 1 if spec_root else len(parts)
+            surface = f"{spec_root}/{parts[index]}" if index < len(parts) else parts[0]
             for i, case in enumerate(cases):
                 if isinstance(case, dict) and isinstance(case.get("id"), str) and case["id"]:
                     cid = case["id"]

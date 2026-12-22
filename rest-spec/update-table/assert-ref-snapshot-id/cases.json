@@ -1,0 +1,283 @@
+{
+  "cases": [
+    {
+      "id": "stale-ref-snapshot-id",
+      "clause": "The table branch or tag identified by the requirement's `ref` must reference the requirement's `snapshot-id`.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/420032016591094ebc0b4c7ac072b50d4b184a30/open-api/rest-catalog-open-api.yaml#L3786",
+      "input": {
+        "setup": [
+          { "operationId": "createNamespace", "request": { "namespace": ["iceberg_verification"] } },
+          {
+            "operationId": "createTable",
+            "request": {
+              "name": "update_table",
+              "schema": {
+                "type": "struct",
+                "schema-id": 0,
+                "fields": [{ "id": 1, "name": "id", "required": true, "type": "long" }]
+              }
+            }
+          },
+          {
+            "operationId": "updateTable",
+            "request": { "requirements": [], "updates": [{ "action": "upgrade-format-version", "format-version": 2 }] }
+          },
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": null }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "1",
+                    "sequence-number": "1",
+                    "timestamp-ms": "1767225600000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-1.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "1" }
+              ]
+            }
+          }
+        ],
+        "order": "sequential",
+        "requests": [
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": "1" }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "2",
+                    "parent-snapshot-id": "1",
+                    "sequence-number": "2",
+                    "timestamp-ms": "1767225660000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-2.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "2" }
+              ]
+            }
+          },
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": "1" }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "3",
+                    "parent-snapshot-id": "1",
+                    "sequence-number": "2",
+                    "timestamp-ms": "1767225720000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-3.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "3" }
+              ]
+            }
+          }
+        ]
+      },
+      "allowed": [{ "responses": [200, 409], "refs": { "main": { "type": "branch", "snapshot-id": "2" } } }]
+    },
+    {
+      "id": "null-snapshot-id-existing-ref",
+      "clause": "The `snapshot-id` field is required in this object, but in the case of a `null` the ref must not already exist.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/420032016591094ebc0b4c7ac072b50d4b184a30/open-api/rest-catalog-open-api.yaml#L3787-L3788",
+      "input": {
+        "setup": [
+          { "operationId": "createNamespace", "request": { "namespace": ["iceberg_verification"] } },
+          {
+            "operationId": "createTable",
+            "request": {
+              "name": "update_table",
+              "schema": {
+                "type": "struct",
+                "schema-id": 0,
+                "fields": [{ "id": 1, "name": "id", "required": true, "type": "long" }]
+              }
+            }
+          },
+          {
+            "operationId": "updateTable",
+            "request": { "requirements": [], "updates": [{ "action": "upgrade-format-version", "format-version": 2 }] }
+          },
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": null }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "1",
+                    "sequence-number": "1",
+                    "timestamp-ms": "1767225600000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-1.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "1" }
+              ]
+            }
+          }
+        ],
+        "order": "sequential",
+        "requests": [
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": null }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "2",
+                    "sequence-number": "2",
+                    "timestamp-ms": "1767225660000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-2.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "2" }
+              ]
+            }
+          }
+        ]
+      },
+      "allowed": [{ "responses": [409], "refs": { "main": { "type": "branch", "snapshot-id": "1" } } }]
+    },
+    {
+      "id": "null-snapshot-id-missing-ref",
+      "clause": "The `snapshot-id` field is required in this object, but in the case of a `null` the ref must not already exist.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/420032016591094ebc0b4c7ac072b50d4b184a30/open-api/rest-catalog-open-api.yaml#L3787-L3788",
+      "input": {
+        "setup": [
+          { "operationId": "createNamespace", "request": { "namespace": ["iceberg_verification"] } },
+          {
+            "operationId": "createTable",
+            "request": {
+              "name": "update_table",
+              "schema": {
+                "type": "struct",
+                "schema-id": 0,
+                "fields": [{ "id": 1, "name": "id", "required": true, "type": "long" }]
+              }
+            }
+          },
+          {
+            "operationId": "updateTable",
+            "request": { "requirements": [], "updates": [{ "action": "upgrade-format-version", "format-version": 2 }] }
+          }
+        ],
+        "order": "sequential",
+        "requests": [
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": null }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "1",
+                    "sequence-number": "1",
+                    "timestamp-ms": "1767225600000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-1.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "1" }
+              ]
+            }
+          }
+        ]
+      },
+      "allowed": [{ "responses": [200], "refs": { "main": { "type": "branch", "snapshot-id": "1" } } }]
+    },
+    {
+      "id": "matching-ref-snapshot-id",
+      "clause": "The table branch or tag identified by the requirement's `ref` must reference the requirement's `snapshot-id`.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/420032016591094ebc0b4c7ac072b50d4b184a30/open-api/rest-catalog-open-api.yaml#L3786",
+      "input": {
+        "setup": [
+          { "operationId": "createNamespace", "request": { "namespace": ["iceberg_verification"] } },
+          {
+            "operationId": "createTable",
+            "request": {
+              "name": "update_table",
+              "schema": {
+                "type": "struct",
+                "schema-id": 0,
+                "fields": [{ "id": 1, "name": "id", "required": true, "type": "long" }]
+              }
+            }
+          },
+          {
+            "operationId": "updateTable",
+            "request": { "requirements": [], "updates": [{ "action": "upgrade-format-version", "format-version": 2 }] }
+          },
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": null }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "1",
+                    "sequence-number": "1",
+                    "timestamp-ms": "1767225600000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-1.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "1" }
+              ]
+            }
+          }
+        ],
+        "order": "sequential",
+        "requests": [
+          {
+            "operationId": "updateTable",
+            "request": {
+              "requirements": [{ "type": "assert-ref-snapshot-id", "ref": "main", "snapshot-id": "1" }],
+              "updates": [
+                {
+                  "action": "add-snapshot",
+                  "snapshot": {
+                    "snapshot-id": "2",
+                    "parent-snapshot-id": "1",
+                    "sequence-number": "2",
+                    "timestamp-ms": "1767225660000",
+                    "manifest-list": "file:/tmp/iceberg-verification/rest-spec/update-table/snap-2.avro",
+                    "summary": { "operation": "append" },
+                    "schema-id": 0
+                  }
+                },
+                { "action": "set-snapshot-ref", "ref-name": "main", "type": "branch", "snapshot-id": "2" }
+              ]
+            }
+          }
+        ]
+      },
+      "allowed": [{ "responses": [200], "refs": { "main": { "type": "branch", "snapshot-id": "2" } } }]
+    }
+  ]
+}

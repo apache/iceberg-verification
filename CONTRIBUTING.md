@@ -53,10 +53,13 @@ fixes an expected valid or rejected value, so that existing and future
 implementations have reference values to verify against.
 
 Behavior the spec defines definitively, such as a function or transformation
-and its result, is in scope. Behavior the spec does not fix is out of scope.
-Engine query results, live catalog protocol behavior, and physical encoding
-choices such as compression codec and file format writer version are examples
-of behavior left open to implementations.
+and its result, or the response the
+[REST catalog specification](https://github.com/apache/iceberg/blob/main/open-api/rest-catalog-open-api.yaml)
+requires for a request, is in scope. Behavior the spec does not fix is out of
+scope. Engine query results, catalog server and client behavior the REST
+catalog specification does not define, and physical encoding choices such as
+compression codec and file format writer version are examples of behavior left
+open to implementations.
 
 ## Choosing a test surface
 
