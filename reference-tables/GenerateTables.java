@@ -250,6 +250,7 @@ public class GenerateTables {
         Parquet.writeDeletes(table.io().newOutputFile(location))
             .withSpec(table.spec())
             .metricsConfig(MetricsConfig.forPositionDelete(table))
+            .overwrite()
             .buildPositionWriter();
 
     // The spec requires entries sorted by file_path, then pos. They are written in Input order, so
