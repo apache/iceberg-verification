@@ -276,9 +276,12 @@ file those entries name, read by field ID with any field a file lacks filled fro
 its `initial-default`, less the positions any deletion vector that applies to
 it deletes. The rows of `v3/deletion-vector-parquet-data` were instead derived
 from its Input, and a PyIceberg 0.12.0 scan returns the same rows. The rows of
-`v3/row-lineage-parquet-data` were derived from its Input and the spec's
-inheritance rules, and an Iceberg Java 1.11.0 scan that projects the row lineage
-columns returns the same rows.
+`v2/primitive-types-parquet-data` were also derived from its Input, then checked
+against the same read with no Iceberg library and against scans with PyIceberg
+0.12.0, Iceberg Java 1.11.0 and 1.12.0, iceberg-go a9e2cc3 and iceberg-rust
+0.11.0. The rows of `v3/row-lineage-parquet-data` were derived from its Input
+and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
+the row lineage columns returns the same rows.
 
 ## Procedure
 
