@@ -34,18 +34,24 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.iceberg.AppendFiles;
 import org.apache.iceberg.DataFile;
+import org.apache.iceberg.DeleteFile;
+import org.apache.iceberg.FileMetadata;
 import org.apache.iceberg.FileScanTask;
 import org.apache.iceberg.HasTableOperations;
 import org.apache.iceberg.IcebergBuild;
 import org.apache.iceberg.MetadataColumns;
+import org.apache.iceberg.MetricsConfig;
 import org.apache.iceberg.PartitionKey;
 import org.apache.iceberg.PartitionSpec;
 import org.apache.iceberg.PartitionSpecParser;
@@ -55,12 +61,16 @@ import org.apache.iceberg.SchemaParser;
 import org.apache.iceberg.StructLike;
 import org.apache.iceberg.Table;
 import org.apache.iceberg.TableProperties;
+import org.apache.iceberg.UpdatePartitionSpec;
 import org.apache.iceberg.UpdateSchema;
 import org.apache.iceberg.data.GenericRecord;
 import org.apache.iceberg.data.InternalRecordWrapper;
 import org.apache.iceberg.data.Record;
 import org.apache.iceberg.data.parquet.GenericParquetWriter;
 import org.apache.iceberg.deletes.BaseDVFileWriter;
+import org.apache.iceberg.deletes.EqualityDeleteWriter;
+import org.apache.iceberg.deletes.PositionDelete;
+import org.apache.iceberg.deletes.PositionDeleteWriter;
 import org.apache.iceberg.expressions.Expressions;
 import org.apache.iceberg.expressions.Literal;
 import org.apache.iceberg.hadoop.HadoopTables;
@@ -69,9 +79,11 @@ import org.apache.iceberg.io.DataWriter;
 import org.apache.iceberg.io.DeleteWriteResult;
 import org.apache.iceberg.io.OutputFile;
 import org.apache.iceberg.parquet.Parquet;
+import org.apache.iceberg.transforms.Transforms;
 import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.TypeUtil;
 import org.apache.iceberg.types.Types;
+import org.apache.iceberg.util.CharSequenceSet;
 import org.apache.iceberg.util.JsonUtil;
 
 /**
@@ -150,8 +162,20 @@ public class GenerateTables {
         addDeletionVector(table, commit.get("deletion-vector"));
         continue;
       }
+      if (commit.has("position-deletes")) {
+        addPositionDeletes(table, commit.get("position-deletes"));
+        continue;
+      }
+      if (commit.has("equality-deletes")) {
+        addEqualityDeletes(table, commit.get("equality-deletes"));
+        continue;
+      }
       if (commit.has("schema-updates")) {
         updateSchema(table, commit.get("schema-updates"));
+        continue;
+      }
+      if (commit.has("spec-updates")) {
+        updateSpec(table, commit.get("spec-updates"));
         continue;
       }
       if (commit.has("overwrite")) {
@@ -211,6 +235,212 @@ public class GenerateTables {
     delta.commit();
   }
 
+  /**
+   * One Parquet position delete file for the given row positions of one or more data files, in a
+   * row delta together with any data files it adds, so their deletes share its sequence number.
+   */
+  static void addPositionDeletes(Table table, JsonNode pd) throws IOException {
+    if (((HasTableOperations) table).operations().current().formatVersion() != 2) {
+      throw new IllegalArgumentException("Position delete files may be added to v2 tables only");
+    }
+
+    Map<String, DataFile> live = liveDataFiles(table);
+    RowDelta delta = table.newRowDelta();
+    for (DataFile added : addDataFiles(table, delta, pd)) {
+      live.put(tag(added), added);
+    }
+
+    String file = pd.get("file").asText();
+    String location = table.location() + "/data/" + file + ".parquet";
+    PositionDeleteWriter<Record> writer =
+        Parquet.writeDeletes(table.io().newOutputFile(location))
+            .withSpec(table.spec())
+            .metricsConfig(MetricsConfig.forPositionDelete(table))
+            .buildPositionWriter();
+
+    // The spec requires entries sorted by file_path, then pos. They are written in Input order, so
+    // an Input that is not sorted is refused rather than reordered.
+    PositionDelete<Record> entry = PositionDelete.create();
+    String lastPath = null;
+    long lastPos = -1;
+    try (PositionDeleteWriter<Record> open = writer) {
+      for (JsonNode node : pd.get("deletes")) {
+        String tag = node.get("data-file").asText();
+        DataFile target = live.get(tag);
+        if (target == null) {
+          throw new IllegalArgumentException("No live data file " + tag);
+        }
+        String path = target.location();
+        for (JsonNode p : node.get("positions")) {
+          long pos = Long.parseLong(p.asText());
+          if (pos < 0 || pos >= target.recordCount()) {
+            throw new IllegalArgumentException("Position " + pos + " is not a row of " + tag);
+          }
+          int order = lastPath == null ? 1 : path.compareTo(lastPath);
+          if (order == 0 && pos == lastPos) {
+            throw new IllegalArgumentException("Position " + pos + " of " + tag + " is repeated");
+          }
+          if (order < 0 || (order == 0 && pos < lastPos)) {
+            throw new IllegalArgumentException("Deletes are not sorted by file_path, then pos");
+          }
+          open.write(entry.set(path, pos));
+          lastPath = path;
+          lastPos = pos;
+        }
+      }
+    }
+
+    // Java 1.11 never sets referenced_data_file on a position delete file. The spec allows it
+    // when every delete is in one data file, so it is set then and left null otherwise.
+    DeleteFile deletes = writer.toDeleteFile();
+    CharSequenceSet referenced = writer.referencedDataFiles();
+    if (referenced.size() == 1) {
+      deletes =
+          FileMetadata.deleteFileBuilder(table.spec())
+              .copy(deletes)
+              .withReferencedDataFile(referenced.iterator().next())
+              .build();
+    }
+    delta.addDeletes(deletes).validateDataFilesExist(referenced).commit();
+  }
+
+  /**
+   * One Parquet equality delete file matching on the given field IDs, in a row delta together with
+   * any data files it adds. They share its sequence number, so the delete does not apply to them.
+   */
+  static void addEqualityDeletes(Table table, JsonNode ed) throws IOException {
+    int formatVersion = ((HasTableOperations) table).operations().current().formatVersion();
+    if (formatVersion != 2 && formatVersion != 3) {
+      throw new IllegalArgumentException(
+          "Equality delete files may be added to v2 and v3 tables only");
+    }
+
+    Set<Integer> ids = new LinkedHashSet<>();
+    Set<String> keys = new HashSet<>();
+    for (JsonNode node : ed.get("equality-ids")) {
+      int id = node.intValue();
+      // record() fills top-level fields only, so a nested ID would write its parent as null.
+      Types.NestedField field = table.schema().asStruct().field(id);
+      if (field == null) {
+        throw new IllegalArgumentException("Equality field " + id + " is not a top-level column");
+      }
+      // The spec applies the identifier field rules, which allow no float or double columns.
+      Type.TypeID type = field.type().typeId();
+      if (!field.type().isPrimitiveType()
+          || type == Type.TypeID.FLOAT
+          || type == Type.TypeID.DOUBLE) {
+        throw new IllegalArgumentException("Equality field " + id + " has type " + field.type());
+      }
+      ids.add(id);
+      keys.add(String.valueOf(id));
+    }
+    Schema rowSchema = TypeUtil.select(table.schema(), ids);
+
+    List<Record> records = new ArrayList<>();
+    for (JsonNode row : ed.get("rows")) {
+      Set<String> fields = new HashSet<>();
+      row.fieldNames().forEachRemaining(fields::add);
+      if (!fields.equals(keys)) {
+        throw new IllegalArgumentException("Delete row " + row + " must hold exactly " + keys);
+      }
+      records.add(record(rowSchema.asStruct(), row));
+    }
+
+    // A delete may be written under an older spec than the table's current one, such as an
+    // unpartitioned spec, whose deletes apply globally.
+    PartitionSpec spec = table.spec();
+    if (ed.has("spec-id")) {
+      spec = table.specs().get(ed.get("spec-id").intValue());
+      if (spec == null) {
+        throw new IllegalArgumentException("No partition spec " + ed.get("spec-id"));
+      }
+    }
+    StructLike partition = partition(spec, ed.get("partition"));
+
+    RowDelta delta = table.newRowDelta();
+    addDataFiles(table, delta, ed);
+
+    String file = ed.get("file").asText();
+    String location = table.location() + "/data/" + file + ".parquet";
+    EqualityDeleteWriter<Record> writer =
+        Parquet.writeDeletes(table.io().newOutputFile(location))
+            .createWriterFunc(GenericParquetWriter::create)
+            .withSpec(spec)
+            .withPartition(partition)
+            .rowSchema(rowSchema)
+            .equalityFieldIds(new ArrayList<>(ids))
+            .buildEqualityWriter();
+    try (EqualityDeleteWriter<Record> open = writer) {
+      for (Record record : records) {
+        open.write(record);
+      }
+    }
+    delta.addDeletes(writer.toDeleteFile()).commit();
+  }
+
+  /**
+   * A delete file's partition tuple, keyed by partition field name, in the internal form a data
+   * file's PartitionKey holds. It must name exactly the spec's fields, and none if it is
+   * unpartitioned.
+   */
+  static StructLike partition(PartitionSpec spec, JsonNode node) {
+    Set<String> names = new HashSet<>();
+    if (node != null) {
+      node.fieldNames().forEachRemaining(names::add);
+    }
+    Types.StructType type = spec.partitionType();
+    Set<String> expected = new HashSet<>();
+    type.fields().forEach(field -> expected.add(field.name()));
+    if (!names.equals(expected)) {
+      throw new IllegalArgumentException(
+          "Partition " + node + " must hold exactly " + expected + " for spec " + spec.specId());
+    }
+    if (!spec.isPartitioned()) {
+      return null;
+    }
+    Record record = GenericRecord.create(type);
+    for (Types.NestedField field : type.fields()) {
+      record.setField(field.name(), value(field.type(), node.get(field.name())));
+    }
+    return new InternalRecordWrapper(type).wrap(record);
+  }
+
+  /** Writes the data files a row delta adds in the same commit, and adds them to it. */
+  static List<DataFile> addDataFiles(Table table, RowDelta delta, JsonNode commit)
+      throws IOException {
+    List<DataFile> added = new ArrayList<>();
+    if (commit.has("data-files")) {
+      for (JsonNode file : commit.get("data-files")) {
+        List<Record> records = new ArrayList<>();
+        for (JsonNode row : file.get("rows")) {
+          records.add(record(table.schema().asStruct(), row));
+        }
+        DataFile dataFile = write(table, file.get("data-file").asText(), records);
+        delta.addRows(dataFile);
+        added.add(dataFile);
+      }
+    }
+    return added;
+  }
+
+  /** The current snapshot's live data files, by tag. */
+  static Map<String, DataFile> liveDataFiles(Table table) throws IOException {
+    Map<String, DataFile> live = new HashMap<>();
+    try (CloseableIterable<FileScanTask> tasks = table.newScan().planFiles()) {
+      for (FileScanTask task : tasks) {
+        live.put(tag(task.file()), task.file());
+      }
+    }
+    return live;
+  }
+
+  /** The Input's name for a data file, which write() puts at data/<tag>.parquet. */
+  static String tag(DataFile file) {
+    String location = file.location();
+    String name = location.substring(location.lastIndexOf('/') + 1);
+    return name.substring(0, name.length() - ".parquet".length());
+  }
+
   /** One schema commit of add-column and update-default actions, with defaults as input values. */
   static void updateSchema(Table table, JsonNode updates) {
     UpdateSchema update = table.updateSchema();
@@ -240,6 +470,24 @@ public class GenerateTables {
     }
     update.commit();
     // A schema commit leaves the table's cached metadata stale, and finish() reads it.
+    table.refresh();
+  }
+
+  /** One spec commit of add-field actions, each a transform of a source column. No snapshot. */
+  static void updateSpec(Table table, JsonNode updates) {
+    UpdatePartitionSpec update = table.updateSpec();
+    for (JsonNode u : updates) {
+      String action = u.get("action").asText();
+      if (!action.equals("add-field")) {
+        throw new IllegalArgumentException("Unknown spec update action " + action);
+      }
+      update.addField(
+          u.get("name").asText(),
+          Expressions.transform(
+              u.get("source").asText(), Transforms.fromString(u.get("transform").asText())));
+    }
+    update.commit();
+    // As for a schema commit, write() and finish() read the table's cached metadata.
     table.refresh();
   }
 
@@ -363,7 +611,6 @@ public class GenerateTables {
             .createWriterFunc(GenericParquetWriter::create)
             .withSpec(table.spec())
             .withPartition(partition)
-            .overwrite()
             .build();
 
     try (DataWriter<Record> open = writer) {
