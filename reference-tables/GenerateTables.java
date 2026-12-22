@@ -34,15 +34,19 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.iceberg.AppendFiles;
 import org.apache.iceberg.DataFile;
+import org.apache.iceberg.DataFiles;
 import org.apache.iceberg.DeleteFile;
+import org.apache.iceberg.FileFormat;
 import org.apache.iceberg.FileMetadata;
 import org.apache.iceberg.FileScanTask;
 import org.apache.iceberg.HasTableOperations;
@@ -74,11 +78,19 @@ import org.apache.iceberg.io.DataWriter;
 import org.apache.iceberg.io.DeleteWriteResult;
 import org.apache.iceberg.io.OutputFile;
 import org.apache.iceberg.parquet.Parquet;
+import org.apache.iceberg.parquet.ParquetSchemaUtil;
+import org.apache.iceberg.parquet.RemoveIds;
 import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.TypeUtil;
 import org.apache.iceberg.types.Types;
 import org.apache.iceberg.util.CharSequenceSet;
 import org.apache.iceberg.util.JsonUtil;
+import org.apache.parquet.example.data.Group;
+import org.apache.parquet.example.data.simple.SimpleGroupFactory;
+import org.apache.parquet.hadoop.ParquetFileWriter;
+import org.apache.parquet.hadoop.ParquetWriter;
+import org.apache.parquet.hadoop.example.ExampleParquetWriter;
+import org.apache.parquet.schema.MessageType;
 
 /**
  * Writes reference tables from the Input block in each table's README.md.
@@ -145,6 +157,12 @@ public class GenerateTables {
 
     Map<String, String> props = new HashMap<>();
     props.put(TableProperties.FORMAT_VERSION, String.valueOf(formatVersion));
+    if (input.has("properties")) {
+      for (Map.Entry<String, JsonNode> e : input.get("properties").properties()) {
+        JsonNode value = e.getValue();
+        props.put(e.getKey(), value.isTextual() ? value.textValue() : value.toString());
+      }
+    }
     Table table = tables.create(schema, spec, props, SENTINEL + "/" + name);
 
     for (JsonNode commit : input.get("commits")) {
@@ -171,6 +189,10 @@ public class GenerateTables {
       if (commit.has("rewrite-manifests")) {
         // Merges every live data manifest into one, so its entries are rewritten as EXISTING.
         table.rewriteManifests().clusterBy(file -> "all").commit();
+        continue;
+      }
+      if (commit.has("file-schema")) {
+        table.newAppend().appendFile(writeWithFileSchema(table, commit)).commit();
         continue;
       }
       List<Record> records = new ArrayList<>();
@@ -472,6 +494,100 @@ public class GenerateTables {
       }
     }
     return writer.toDataFile();
+  }
+
+  /** Uses parquet-mr because Iceberg's writer cannot omit field IDs. */
+  static DataFile writeWithFileSchema(Table table, JsonNode commit) throws IOException {
+    if (table.spec().isPartitioned()) {
+      throw new IllegalArgumentException("file-schema is supported for unpartitioned tables only");
+    }
+    Schema fileSchema = SchemaParser.fromJson(commit.get("file-schema"));
+    MessageType message = fileMessage(fileSchema, commit.get("without-field-ids"));
+
+    String location = table.location() + "/data/" + commit.get("data-file").asText() + ".parquet";
+    SimpleGroupFactory groups = new SimpleGroupFactory(message);
+    long count = 0;
+    try (ParquetWriter<Group> writer =
+        ExampleParquetWriter.builder(new org.apache.hadoop.fs.Path(location))
+            .withConf(new Configuration())
+            .withType(message)
+            .withWriteMode(ParquetFileWriter.Mode.OVERWRITE)
+            .build()) {
+      for (JsonNode row : commit.get("rows")) {
+        Group group = groups.newGroup();
+        fill(group, fileSchema.asStruct(), record(fileSchema.asStruct(), row));
+        writer.write(group);
+        count += 1;
+      }
+    }
+
+    return DataFiles.builder(table.spec())
+        .withInputFile(table.io().newInputFile(location))
+        .withFormat(FileFormat.PARQUET)
+        .withRecordCount(count)
+        .build();
+  }
+
+  static MessageType fileMessage(Schema schema, JsonNode withoutIds) {
+    MessageType message = ParquetSchemaUtil.convert(schema, "table");
+    if (withoutIds == null) {
+      return message;
+    }
+    if (!withoutIds.isArray()) {
+      throw new IllegalArgumentException("without-field-ids must be an array");
+    }
+
+    Set<Integer> omitted = new HashSet<>();
+    for (JsonNode id : withoutIds) {
+      Types.NestedField field = id.isInt() ? schema.asStruct().field(id.intValue()) : null;
+      if (field == null || !field.type().isPrimitiveType()) {
+        throw new IllegalArgumentException(
+            "without-field-ids requires a top-level primitive file field ID: " + id);
+      }
+      omitted.add(id.intValue());
+    }
+
+    List<org.apache.parquet.schema.Type> columns = new ArrayList<>();
+    for (org.apache.parquet.schema.Type column : message.getFields()) {
+      if (omitted.contains(column.getId().intValue())) {
+        column = RemoveIds.removeIds(new MessageType("t", column)).getType(0);
+      }
+      columns.add(column);
+    }
+    return new MessageType(message.getName(), columns);
+  }
+
+  static void fill(Group group, Types.StructType struct, Record record) {
+    List<Types.NestedField> fields = struct.fields();
+    for (int i = 0; i < fields.size(); i += 1) {
+      Types.NestedField field = fields.get(i);
+      Object value = record.get(i);
+      if (value == null && field.isRequired()) {
+        throw new IllegalArgumentException("Missing required file field: " + field.name());
+      }
+      if (value != null) {
+        add(group, field.name(), field.type(), value);
+      }
+    }
+  }
+
+  static void add(Group group, String name, Type type, Object value) {
+    switch (type.typeId()) {
+      case LONG:
+        group.add(name, (Long) value);
+        return;
+      case DOUBLE:
+        group.add(name, (Double) value);
+        return;
+      case STRING:
+        group.add(name, (String) value);
+        return;
+      case STRUCT:
+        fill(group.addGroup(name), type.asStructType(), (Record) value);
+        return;
+      default:
+        throw new UnsupportedOperationException("No Parquet value for " + type);
+    }
   }
 
   // input values, in the spec's single-value JSON keyed by field id, with long values as strings
