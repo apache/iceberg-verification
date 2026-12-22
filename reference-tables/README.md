@@ -295,9 +295,12 @@ derived from its Input in the same way, by the spec's scope rule and null
 matching for equality delete files, and checked against the same read with no
 Iceberg library, applying equality delete files by those rules, and against
 scans with Iceberg Java 1.11.0 and 1.12.0, and iceberg-go 603718b. The rows of
-`v3/row-lineage-parquet-data` were derived from its Input and the spec's
-inheritance rules, and an Iceberg Java 1.11.0 scan that projects the row lineage
-columns returns the same rows.
+`v2/primitive-types-parquet-data` were also derived from its Input, then checked
+against the same read with no Iceberg library and against scans with PyIceberg
+0.12.0, Iceberg Java 1.11.0 and 1.12.0, iceberg-go a9e2cc3 and iceberg-rust
+0.11.0. The rows of `v3/row-lineage-parquet-data` were derived from its Input
+and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
+the row lineage columns returns the same rows.
 
 ## Procedure
 
