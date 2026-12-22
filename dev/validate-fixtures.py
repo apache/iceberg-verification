@@ -24,6 +24,7 @@ schema, when present; case ids must be unique within a surface.
 
 import glob
 import json
+import math
 import os
 import re
 import struct
@@ -103,6 +104,8 @@ DATE_TRANSFORM_TYPES = {
 }
 HOUR_TYPES = {"timestamp", "timestamptz", "timestamp_ns", "timestamptz_ns"}
 VOID_TYPES = IDENTITY_TYPES | {"geometry", "geography"}
+FLOAT_TYPES = {"float", "double"}
+NON_FINITE_FLOAT_VALUES = {"NaN", "Infinity", "-Infinity"}
 
 
 def _type_family(type_name):
@@ -131,6 +134,34 @@ def _transform_family(transform):
 
 def _json_scalar_equal(left, right):
     return type(left) is type(right) and left == right
+
+
+def _float_value_errors(label, field, type_names, values):
+    """Reject float/double values that are neither finite numbers nor a known string."""
+    if (
+        not isinstance(values, list)
+        or not isinstance(type_names, (list, tuple, set))
+        or not any(
+            isinstance(type_name, str) and type_name in FLOAT_TYPES
+            for type_name in type_names
+        )
+    ):
+        return []
+
+    errors = []
+    for value_index, value in enumerate(values):
+        if isinstance(value, str) and value not in NON_FINITE_FLOAT_VALUES:
+            errors.append(
+                f"{label}: {field}/{value_index} for float/double must be a finite "
+                f"JSON number or one of {sorted(NON_FINITE_FLOAT_VALUES)}; found "
+                f"{json.dumps(value)}"
+            )
+        elif isinstance(value, float) and not math.isfinite(value):
+            errors.append(
+                f"{label}: {field}/{value_index} for float/double is not a finite "
+                f"JSON number; write it as one of {sorted(NON_FINITE_FLOAT_VALUES)}"
+            )
+    return errors
 
 
 def _partition_transform_errors(path, doc, check_values=True):
@@ -175,6 +206,13 @@ def _partition_transform_errors(path, doc, check_values=True):
                 f"{label}: transform '{transform}' does not support source type "
                 f"'{source_type}'"
             )
+
+        errors.extend(
+            _float_value_errors(label, "input.values", [source_type], values)
+        )
+        errors.extend(
+            _float_value_errors(label, "decoded.values", result_types, expected)
+        )
 
         if isinstance(values, list) and isinstance(expected, list):
             if len(values) != len(expected):

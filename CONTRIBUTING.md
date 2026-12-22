@@ -200,6 +200,12 @@ rule.
   with no error raised. Do this for every field the spec types as 64-bit,
   whatever the value happens to be, so that a field is not a number in one case
   and a string in another.
+- **Write non-finite `float` and `double` values as strings.** JSON has no
+  literal for NaN or the infinities, and the spec's single-value serialization
+  defines no form for them. Write `"NaN"`, `"Infinity"` or `"-Infinity"` where
+  the recorded type is `float` or `double`, and keep finite values as JSON
+  numbers. An infinity is compared with its sign. `"NaN"` matches any NaN: the
+  sign and payload of a NaN are not asserted, and there is no `"-NaN"` form.
 - **Write binary as uppercase hex.** JSON has no binary type. An array of
   integers diverges immediately, because languages disagree on whether a byte
   is signed. A Java `byte` is signed and writes `-1` where Go and Python write
