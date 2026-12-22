@@ -34,7 +34,7 @@ exactly the rows in the table's `expected/scan.json`. Bytes are not compared.
 
 ## Size
 
-A table should stay under 100 KB. The eleven here are 16 KB to 68 KB.
+A table should stay under 100 KB. The ones here are 16 KB to 68 KB.
 
 Size tracks commit count, and almost nothing else. A commit costs roughly 12 to
 14 KB, most of it the manifest and manifest list it produces. Rows are close to
@@ -288,6 +288,11 @@ file those entries name, read by field ID with any field a file lacks filled fro
 its `initial-default`, less the positions any deletion vector that applies to
 it deletes. The rows of `v3/deletion-vector-parquet-data` were instead derived
 from its Input, and a PyIceberg 0.12.0 scan returns the same rows. The rows of
+`v2/position-deletes-parquet-data` were also derived from its Input, by the
+spec's scope rule for position delete files, then checked against the same read
+with no Iceberg library, applying position delete files by that rule, and
+against scans with PyIceberg 0.12.0 and 7864d4c, Iceberg Java 1.11.0 and 1.12.0,
+and iceberg-go b9a9bd9. The rows of
 `v2/primitive-types-parquet-data` were also derived from its Input, then checked
 against the same read with no Iceberg library and against scans with PyIceberg
 0.12.0, Iceberg Java 1.11.0 and 1.12.0, iceberg-go a9e2cc3 and iceberg-rust
