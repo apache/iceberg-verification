@@ -18,13 +18,12 @@
 blank_issues_enabled: false
 
 contact_links:
-  - name: What the spec requires, or how this project is run
+  - name: What the spec requires, or coverage beyond the ratified spec
     url: https://lists.apache.org/list.html?dev@iceberg.apache.org
     about: >-
-      Interpretation of the table spec is settled on dev@iceberg.apache.org, and
-      so is the direction of this repository: what it covers, how it is
-      governed, and what belongs in it. Fixtures record a settled reading. They
-      do not establish one.
+      Interpretation of the spec is settled on dev@iceberg.apache.org, and so is
+      any proposal for fixtures the ratified spec does not define. Fixtures
+      record a settled reading. They do not establish one.
 
   - name: A defect in one implementation
     url: https://iceberg.apache.org/community/
