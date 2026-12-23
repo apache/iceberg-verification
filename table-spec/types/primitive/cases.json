@@ -217,6 +217,13 @@
       "spec_ref": "format/spec.md#appendix-c-json-serialization"
     },
     {
+      "id": "decimal-trailing-text",
+      "valid": false,
+      "input": "decimal(9,2)foo",
+      "clause": "Appendix C: JSON string: \"decimal(<P>, <S>)\"; text after the closing parenthesis is not part of the type string",
+      "spec_ref": "format/spec.md#appendix-c-json-serialization"
+    },
+    {
       "id": "fixed-empty-length",
       "valid": false,
       "input": "fixed[]",
@@ -235,6 +242,13 @@
       "valid": false,
       "input": "fixed[abc]",
       "clause": "Appendix C: fixed length is an integer",
+      "spec_ref": "format/spec.md#appendix-c-json-serialization"
+    },
+    {
+      "id": "fixed-trailing-text",
+      "valid": false,
+      "input": "fixed[16]foo",
+      "clause": "Appendix C: JSON string: \"fixed[<L>]\"; text after the closing bracket is not part of the type string",
       "spec_ref": "format/spec.md#appendix-c-json-serialization"
     },
     {
