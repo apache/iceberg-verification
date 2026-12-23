@@ -20,8 +20,8 @@
 # Reference tables
 
 This directory holds complete Iceberg tables: metadata, manifest lists,
-manifests, Parquet data files, Parquet position delete files, and Puffin
-deletion vectors. Tables are grouped by format version.
+manifests, Parquet data files, Parquet position delete files, Parquet equality
+delete files, and Puffin deletion vectors. Tables are grouped by format version.
 
 ## Assertion
 
@@ -159,15 +159,20 @@ version, schema, partition spec, and each commit: the rows of one data file, the
 data files of one append, the row positions of one data file that a deletion
 vector deletes, the row positions of one or more data files that a position
 delete file deletes, optionally with data files added in the same commit, the
-updates of a schema change, a data file that replaces another in an overwrite,
-or a rewrite that merges the live data manifests into one. The generator reads
-that input, creates the table with `HadoopTables`, and commits each in turn,
-writing a deletion vector with Iceberg's `BaseDVFileWriter` in a row delta, and a
-position delete file with Iceberg's Parquet position delete writer in a row delta
-that also adds the commit's data files. Iceberg Java 1.11.0 does not set a
-position delete file's `referenced_data_file`, so the generator sets it when
-every delete is in one data file and leaves it null otherwise. In a v3 table, a
-replacing data file's rows may also carry the row lineage columns `_row_id` and
+field IDs and rows of an equality delete file, also optionally with data files
+added in the same commit and with the partition spec and partition values it is
+written under, the updates of a schema change, the fields a partition spec
+change adds, a data file that replaces another in an overwrite, or a rewrite
+that merges the live data manifests into one. The generator reads that input, creates the table with
+`HadoopTables`, and commits each in turn, writing a deletion vector with Iceberg's
+`BaseDVFileWriter` in a row delta, and a position delete file with Iceberg's
+Parquet position delete writer in a row delta that also adds the commit's data
+files, and an equality delete file the same way with Iceberg's Parquet equality
+delete writer, under the current partition spec unless the commit names an older
+one. Iceberg Java 1.11.0 does not set a position delete file's
+`referenced_data_file`, so the generator sets it when every delete is in one data
+file and leaves it null otherwise. In a v3 table, a replacing data file's rows
+may also carry the row lineage columns `_row_id` and
 `_last_updated_sequence_number`, keyed by their reserved field IDs; a copied
 row's values must be ones the replaced file was assigned. It writes each table
 directly at the sentinel root, so the absolute paths are correct as written and
@@ -185,9 +190,9 @@ symlink, and the consumer symlink is removed first. The generated `data/` and
 `metadata/` directories then replace the table's own, which are removed first so
 no earlier UUID-named files remain.
 
-Data files and position delete files are GZIP-compressed although each table
-sets `write.parquet.compression-codec` to `zstd`, because the generator builds
-the Parquet writers without the table's properties.
+Data files and position and equality delete files are GZIP-compressed although
+each table sets `write.parquet.compression-codec` to `zstd`, because the
+generator builds the Parquet writers without the table's properties.
 
 ## Naming
 
@@ -291,9 +296,21 @@ and iceberg-go b9a9bd9. The rows of
 `v2/primitive-types-parquet-data` were also derived from its Input, then checked
 against the same read with no Iceberg library and against scans with PyIceberg
 0.12.0, Iceberg Java 1.11.0 and 1.12.0, iceberg-go a9e2cc3 and iceberg-rust
-0.11.0. The rows of `v3/row-lineage-parquet-data` were derived from its Input
-and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
-the row lineage columns returns the same rows.
+0.11.0. The rows of `v2/position-deletes-parquet-data` were also derived from
+its Input, by the spec's scope rule for position delete files, then checked
+against the same read with no Iceberg library, applying position delete files by
+that rule, and against scans with PyIceberg 0.12.0 and 7864d4c, Iceberg Java
+1.11.0 and 1.12.0, and iceberg-go b9a9bd9. The rows of `v2/equality-deletes-parquet-data` were
+derived from its Input in the same way, by the spec's scope rule and null
+matching for equality delete files, and checked against the same read with no
+Iceberg library, applying equality delete files by those rules, and against
+scans with Iceberg Java 1.11.0 and 1.12.0, and iceberg-go 603718b. The rows of
+`v2/global-equality-deletes-parquet-data` were derived the same way, and
+checked against the same read with no Iceberg library, applying each equality
+delete file by its partition spec and partition values, and against scans with Iceberg Java 1.11.0 and 1.12.0, and iceberg-go 23d97a4. The
+rows of `v3/row-lineage-parquet-data` were derived from its Input and the spec's
+inheritance rules, and an Iceberg Java 1.11.0 scan that projects the row lineage
+columns returns the same rows.
 
 ## Procedure
 
