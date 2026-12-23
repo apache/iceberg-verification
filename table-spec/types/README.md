@@ -74,7 +74,7 @@ One `cases.json` per directory, a JSON object with a `cases` array:
 | `decoded` | the decoded shape; present only when `valid` is `true` |
 | `canonical` | the exact re-serialized string; present only where the spec pins one spelling |
 | `clause` | the spec rule this case pins |
-| `spec_ref` | anchor into `format/spec.md` |
+| `spec_ref` | link to the clause in `format/spec.md` at an apache/iceberg commit |
 | `normative_level` | optional; `must` (default) or `should` for an advisory case a conformant reader may reject |
 
 `decoded` is language-neutral:

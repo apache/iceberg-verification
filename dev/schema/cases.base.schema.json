@@ -24,7 +24,7 @@
         "decoded": true,
         "canonical": { "type": "string" },
         "clause": { "type": "string" },
-        "spec_ref": { "type": "string" },
+        "spec_ref": { "type": "string", "pattern": "^https://github\\.com/apache/iceberg/blob/[0-9a-f]{40}/[^#]+#.+$", "description": "Link to the clause at an apache/iceberg commit SHA." },
         "normative_level": { "enum": ["must", "should"], "description": "must (default) or should. A should case is advisory (the spec only recommends the behavior); a runner must report a failed should distinctly from a pass, so the advisory tier stays visible rather than reading as inert." }
       },
       "allOf": [
