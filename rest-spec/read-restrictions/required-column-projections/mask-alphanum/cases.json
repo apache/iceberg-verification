@@ -1,0 +1,40 @@
+{
+  "cases": [
+    {
+      "id": "mask-alphanum-spec-example",
+      "valid": true,
+      "input": {
+        "field": { "id": 1, "name": "value", "required": false, "type": "string" },
+        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "mask-alphanum" }] },
+        "value": "iceberg16112018@apache.org"
+      },
+      "decoded": { "type": "string", "value": "xxxxxxxnnnnnnnn@xxxxxx.xxx" },
+      "clause": "For example: \"iceberg16112018@apache.org\" -> \"xxxxxxxnnnnnnnn@xxxxxx.xxx\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L3976"
+    },
+    {
+      "id": "mask-alphanum-null",
+      "valid": true,
+      "input": {
+        "field": { "id": 1, "name": "value", "required": false, "type": "string" },
+        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "mask-alphanum" }] },
+        "value": null
+      },
+      "decoded": { "type": "string", "value": null },
+      "clause": "NULL input is preserved (NULL -> NULL).",
+      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L3978"
+    },
+    {
+      "id": "mask-alphanum-unicode",
+      "valid": true,
+      "input": {
+        "field": { "id": 1, "name": "value", "required": false, "type": "string" },
+        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "mask-alphanum" }] },
+        "value": "é0١-𝟡@😀.é,(9)！"
+      },
+      "decoded": { "type": "string", "value": "xnx-x@x.xx,(n)x" },
+      "clause": "Digits (U+0030–U+0039, 0-9) are replaced with 'n'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L3963-L3974"
+    }
+  ]
+}
