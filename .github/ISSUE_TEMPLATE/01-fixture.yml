@@ -45,8 +45,8 @@ body:
     id: spec_reference
     attributes:
       label: Spec reference
-      description: Link to the section of the table spec the behavior comes from.
-      placeholder: https://github.com/apache/iceberg/blob/main/format/spec.md#appendix-c-json-serialization
+      description: Link to the section of the spec the behavior comes from, at an apache/iceberg commit.
+      placeholder: https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization
     validations:
       required: true
 

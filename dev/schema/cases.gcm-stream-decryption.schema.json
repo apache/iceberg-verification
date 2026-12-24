@@ -23,7 +23,7 @@
         "input": { "$ref": "#/$defs/input" },
         "decoded": { "$ref": "#/$defs/plaintext" },
         "clause": { "type": "string", "minLength": 1 },
-        "spec_ref": { "type": "string", "pattern": "^format/gcm-stream-spec\\.md#[a-z0-9-]+$" }
+        "spec_ref": { "type": "string", "pattern": "^https://github\\.com/apache/iceberg/blob/[0-9a-f]{40}/format/gcm-stream-spec\\.md#[a-z0-9-]+$" }
       }
     },
     "input": {

@@ -58,6 +58,17 @@ Engine query results, live catalog protocol behavior, and physical encoding
 choices such as compression codec and file format writer version are examples
 of behavior left open to implementations.
 
+## Where changes are decided
+
+Interpretation of the spec is settled on
+[dev@iceberg.apache.org](https://lists.apache.org/list.html?dev@iceberg.apache.org).
+
+A change to this repository's rules, or to what it covers, is proposed in a
+Policy issue and made in a `Policy:` pull request, as long as the fixtures it
+leads to assert only behavior and values that the ratified Iceberg spec defines.
+A proposal beyond that, such as fixtures for a spec version that has not been
+ratified, is discussed on dev@ first.
+
 ## Choosing a test surface
 
 Given the above goal, it is important that contributors think deeply about what
@@ -231,6 +242,64 @@ one will need to say how it writes it.
   implementation in the pull request, not in the fixture.
 - **Say whether you are adding or correcting.** A consumer bumping its pin
   needs to know whether a newly failing case is expected.
+- **Cite the spec at a commit.** `spec_ref` links the clause at an
+  apache/iceberg commit SHA, for example
+  `https://github.com/apache/iceberg/blob/<sha>/format/spec.md#<anchor>`, so the
+  text a case was written against can still be read after the spec changes.
+  `clause` quotes that text; cases written before this rule summarize it. The
+  commit must be on the history of apache/iceberg `main`, not on an open pull
+  request or a fork, which GitHub also serves under apache/iceberg links.
+
+## When the spec changes
+
+- **The spec adds a behavior:** add cases pinned to the commit that adds it.
+- **The spec corrects, removes or deprecates a behavior:** keep the cases for
+  what the spec still requires, such as a reader accepting a deprecated form,
+  and correct or remove the rest in a pull request that says so. Pin
+  `spec_ref` to the new commit.
+- **The behavior differs by format version:** keep a case for each version,
+  with the version in the case's input.
+
+A consumer that needs the cases as they were pins an earlier commit of this
+repository.
+
+## AI-assisted contributions
+
+This repository follows the Apache Iceberg
+[guidelines for AI-assisted contributions](https://iceberg.apache.org/contribute/#guidelines-for-ai-assisted-contributions)
+and the
+[ASF Generative Tooling Guidance](https://www.apache.org/legal/generative-tooling.html).
+A commit written with generative tooling carries a
+`Generated-by: <tool> <version>` trailer.
+
+A fixture needs more scrutiny than code, because nothing downstream tests an
+expected value: it is the test. A language model has seen far more
+implementation code than spec text, so the value it proposes is most likely the
+reading of the implementation it has seen most. That is the reading a fixture
+exists to check, not to copy. Treat every input and expected value a tool
+produces as a claim to verify:
+
+- **Check each expected value against the cited clause, not against a tool's
+  output.** A value a tool proposed is unverified until a check independent of
+  that tool and of any one implementation confirms it: independently developed
+  tooling, a method such as a TLA+ model, or a person working through the
+  clause. Name the check in the pull request. Quote `clause` from the spec at
+  the commit `spec_ref` links, not from a tool's summary of it.
+- **Report only the cross-checks that were run**, with the implementation, its
+  version and how it was run. A tool's statement that an implementation agrees
+  is not a cross-check.
+- **Leave ambiguity open.** A tool will offer a confident reading of an unclear
+  clause. Raise the clause on dev@ instead, as described in
+  [Cases the spec has not settled](#cases-the-spec-has-not-settled).
+- **Add a case only when it can fail an implementation that the other cases
+  pass.** A tool produces cases cheaply, and cases that exercise the same
+  behavior add review time but no coverage.
+- **A person checks every review comment and reply before it is posted.**
+  Nothing a tool writes is posted to a pull request automatically. A person
+  opens every issue, pull request and dev@ post.
+
+`AGENTS.md` gives coding agents the same rules and points them at the rest of
+this document.
 
 ## Fixture size discipline
 

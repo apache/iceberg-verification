@@ -73,7 +73,7 @@ Each `cases.json` holds a `cases` array. A case has this shape:
   },
   "decoded": { "length": "257", "repeat": "000102...FA" },
   "clause": "Additional Authenticated Data: The block AAD is a direct concatenation of the prefix and suffix parts.",
-  "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+  "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#additional-authenticated-data"
 }
 ```
 
@@ -88,7 +88,7 @@ Each `cases.json` holds a `cases` array. A case has this shape:
 | `decoded.length` | the plaintext length in bytes; only on a valid case |
 | `decoded.repeat` | the plaintext's repeating byte pattern; only on a valid case |
 | `clause` | the spec sentence the case pins, quoted verbatim after its section heading |
-| `spec_ref` | anchor into `format/gcm-stream-spec.md` |
+| `spec_ref` | link to that section of `format/gcm-stream-spec.md` at an apache/iceberg commit |
 
 Keys, prefixes and patterns are bytes written as uppercase hex, two digits per
 byte. Pass the decoded bytes to the cipher, not the hex text. Lengths are

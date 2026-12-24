@@ -21,10 +21,15 @@ package org.apache.iceberg.verification;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,14 +37,18 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.iceberg.AppendFiles;
 import org.apache.iceberg.DataFile;
+import org.apache.iceberg.DeleteFile;
+import org.apache.iceberg.FileMetadata;
 import org.apache.iceberg.FileScanTask;
 import org.apache.iceberg.HasTableOperations;
 import org.apache.iceberg.IcebergBuild;
 import org.apache.iceberg.MetadataColumns;
+import org.apache.iceberg.MetricsConfig;
 import org.apache.iceberg.PartitionKey;
 import org.apache.iceberg.PartitionSpec;
 import org.apache.iceberg.PartitionSpecParser;
@@ -55,6 +64,8 @@ import org.apache.iceberg.data.InternalRecordWrapper;
 import org.apache.iceberg.data.Record;
 import org.apache.iceberg.data.parquet.GenericParquetWriter;
 import org.apache.iceberg.deletes.BaseDVFileWriter;
+import org.apache.iceberg.deletes.PositionDelete;
+import org.apache.iceberg.deletes.PositionDeleteWriter;
 import org.apache.iceberg.expressions.Expressions;
 import org.apache.iceberg.expressions.Literal;
 import org.apache.iceberg.hadoop.HadoopTables;
@@ -66,6 +77,7 @@ import org.apache.iceberg.parquet.Parquet;
 import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.TypeUtil;
 import org.apache.iceberg.types.Types;
+import org.apache.iceberg.util.CharSequenceSet;
 import org.apache.iceberg.util.JsonUtil;
 
 /**
@@ -144,6 +156,10 @@ public class GenerateTables {
         addDeletionVector(table, commit.get("deletion-vector"));
         continue;
       }
+      if (commit.has("position-deletes")) {
+        addPositionDeletes(table, commit.get("position-deletes"));
+        continue;
+      }
       if (commit.has("schema-updates")) {
         updateSchema(table, commit.get("schema-updates"));
         continue;
@@ -203,6 +219,96 @@ public class GenerateTables {
     RowDelta delta = table.newRowDelta().validateDataFilesExist(result.referencedDataFiles());
     result.deleteFiles().forEach(delta::addDeletes);
     delta.commit();
+  }
+
+  /**
+   * One Parquet position delete file for the given row positions of one or more data files, in a
+   * row delta together with any data files it adds, so their deletes share its sequence number.
+   */
+  static void addPositionDeletes(Table table, JsonNode pd) throws IOException {
+    if (((HasTableOperations) table).operations().current().formatVersion() != 2) {
+      throw new IllegalArgumentException("Position delete files may be added to v2 tables only");
+    }
+
+    Map<String, DataFile> live = new HashMap<>();
+    try (CloseableIterable<FileScanTask> tasks = table.newScan().planFiles()) {
+      for (FileScanTask task : tasks) {
+        live.put(tag(task.file()), task.file());
+      }
+    }
+
+    RowDelta delta = table.newRowDelta();
+    if (pd.has("data-files")) {
+      for (JsonNode file : pd.get("data-files")) {
+        List<Record> records = new ArrayList<>();
+        for (JsonNode row : file.get("rows")) {
+          records.add(record(table.schema().asStruct(), row));
+        }
+        DataFile added = write(table, file.get("data-file").asText(), records);
+        live.put(tag(added), added);
+        delta.addRows(added);
+      }
+    }
+
+    String location = table.location() + "/data/" + pd.get("file").asText() + ".parquet";
+    PositionDeleteWriter<Record> writer =
+        Parquet.writeDeletes(table.io().newOutputFile(location))
+            .withSpec(table.spec())
+            .metricsConfig(MetricsConfig.forPositionDelete(table))
+            .overwrite()
+            .buildPositionWriter();
+
+    // The spec requires entries sorted by file_path, then pos. They are written in Input order, so
+    // an Input that is not sorted is refused rather than reordered.
+    PositionDelete<Record> entry = PositionDelete.create();
+    String lastPath = null;
+    long lastPos = -1;
+    try (PositionDeleteWriter<Record> open = writer) {
+      for (JsonNode node : pd.get("deletes")) {
+        String tag = node.get("data-file").asText();
+        DataFile target = live.get(tag);
+        if (target == null) {
+          throw new IllegalArgumentException("No live data file " + tag);
+        }
+        String path = target.location();
+        for (JsonNode p : node.get("positions")) {
+          long pos = Long.parseLong(p.asText());
+          if (pos < 0 || pos >= target.recordCount()) {
+            throw new IllegalArgumentException("Position " + pos + " is not a row of " + tag);
+          }
+          int order = lastPath == null ? 1 : path.compareTo(lastPath);
+          if (order == 0 && pos == lastPos) {
+            throw new IllegalArgumentException("Position " + pos + " of " + tag + " is repeated");
+          }
+          if (order < 0 || (order == 0 && pos < lastPos)) {
+            throw new IllegalArgumentException("Deletes are not sorted by file_path, then pos");
+          }
+          open.write(entry.set(path, pos));
+          lastPath = path;
+          lastPos = pos;
+        }
+      }
+    }
+
+    // Java 1.11 never sets referenced_data_file on a position delete file. The spec allows it
+    // when every delete is in one data file, so it is set then and left null otherwise.
+    DeleteFile deletes = writer.toDeleteFile();
+    CharSequenceSet referenced = writer.referencedDataFiles();
+    if (referenced.size() == 1) {
+      deletes =
+          FileMetadata.deleteFileBuilder(table.spec())
+              .copy(deletes)
+              .withReferencedDataFile(referenced.iterator().next())
+              .build();
+    }
+    delta.addDeletes(deletes).validateDataFilesExist(referenced).commit();
+  }
+
+  /** The Input's name for a data file, which write() puts at data/<tag>.parquet. */
+  static String tag(DataFile file) {
+    String location = file.location();
+    String name = location.substring(location.lastIndexOf('/') + 1);
+    return name.substring(0, name.length() - ".parquet".length());
   }
 
   /** One schema commit of add-column and update-default actions, with defaults as input values. */
@@ -369,6 +475,7 @@ public class GenerateTables {
   }
 
   // input values, in the spec's single-value JSON keyed by field id, with long values as strings
+  // and binary and fixed values as uppercase hex
 
   static Record record(Types.StructType struct, JsonNode node) {
     Record record = GenericRecord.create(struct);
@@ -383,19 +490,43 @@ public class GenerateTables {
       return null;
     }
     switch (type.typeId()) {
+      case BOOLEAN:
+        return node.booleanValue();
       case LONG:
         return Long.parseLong(node.asText());
       case INTEGER:
         return node.intValue();
+      case FLOAT:
+        return node.floatValue();
       case DOUBLE:
         return node.doubleValue();
+      case DECIMAL:
+        BigDecimal decimal = new BigDecimal(node.textValue());
+        if (decimal.scale() != ((Types.DecimalType) type).scale()) {
+          throw new IllegalArgumentException("Value " + node + " is not of type " + type);
+        }
+        return decimal;
+      case DATE:
+        return LocalDate.parse(node.textValue());
+      case TIME:
+        return LocalTime.parse(node.textValue());
+      case TIMESTAMP:
+        if (((Types.TimestampType) type).shouldAdjustToUTC()) {
+          return OffsetDateTime.parse(node.textValue());
+        }
+        return LocalDateTime.parse(node.textValue());
       case STRING:
         return node.textValue();
-      case TIMESTAMP:
-        if (!((Types.TimestampType) type).shouldAdjustToUTC()) {
-          break;
+      case UUID:
+        return UUID.fromString(node.textValue());
+      case FIXED:
+        byte[] fixed = hex(node.textValue());
+        if (fixed.length != ((Types.FixedType) type).length()) {
+          throw new IllegalArgumentException("Value " + node + " is not of type " + type);
         }
-        return OffsetDateTime.parse(node.textValue());
+        return fixed;
+      case BINARY:
+        return ByteBuffer.wrap(hex(node.textValue()));
       case STRUCT:
         return record(type.asStructType(), node);
       case LIST:
@@ -418,6 +549,18 @@ public class GenerateTables {
         break;
     }
     throw new UnsupportedOperationException("No input conversion for type " + type);
+  }
+
+  /** Uppercase hex, the form CONTRIBUTING.md gives for binary values. */
+  static byte[] hex(String text) {
+    if (text.length() % 2 != 0 || !text.matches("[0-9A-F]*")) {
+      throw new IllegalArgumentException("Not uppercase hex: \"" + text + "\"");
+    }
+    byte[] bytes = new byte[text.length() / 2];
+    for (int i = 0; i < bytes.length; i += 1) {
+      bytes[i] = (byte) Integer.parseInt(text.substring(2 * i, 2 * i + 2), 16);
+    }
+    return bytes;
   }
 
   // post-processing

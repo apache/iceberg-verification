@@ -14,7 +14,7 @@
       },
       "decoded": { "header": "4147533100001000", "file_length": "293", "block_count": 1 },
       "clause": "Encryption algorithm: AES GCM Stream uses the standard AES GCM cipher, and supports all AES key sizes: 128, 192 and 256 bits.",
-      "spec_ref": "format/gcm-stream-spec.md#encryption-algorithm"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#encryption-algorithm"
     }
   ]
 }

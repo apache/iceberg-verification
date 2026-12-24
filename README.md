@@ -58,8 +58,8 @@ across implementations.
 
 ## Contributing
 
-TODO: `CONTRIBUTING.md`, covering repository layout, fixture format, and how to
-add or correct a fixture.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the repository layout, fixture
+format, and how to add or correct a fixture.
 
 ## License
 

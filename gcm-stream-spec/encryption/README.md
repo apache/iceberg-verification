@@ -72,7 +72,7 @@ Each `cases.json` holds a `cases` array. A case has this shape:
   },
   "decoded": { "header": "4147533100001000", "file_length": "1048641", "block_count": 2 },
   "clause": "Additional Authenticated Data: an AAD suffix - the block sequence number in the file, as an int in a 4-byte little-endian form.",
-  "spec_ref": "format/gcm-stream-spec.md#additional-authenticated-data"
+  "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#additional-authenticated-data"
 }
 ```
 
@@ -88,7 +88,7 @@ Each `cases.json` holds a `cases` array. A case has this shape:
 | `decoded.file_length` | the expected length of the encrypted file, in bytes |
 | `decoded.block_count` | the expected number of cipher blocks |
 | `clause` | the spec sentence the case pins, quoted verbatim after its section heading |
-| `spec_ref` | anchor into `format/gcm-stream-spec.md` |
+| `spec_ref` | link to that section of `format/gcm-stream-spec.md` at an apache/iceberg commit |
 
 Keys, prefixes, patterns and the header are bytes written as uppercase hex, two
 digits per byte. Lengths are decimal strings, because file lengths are 64-bit.
