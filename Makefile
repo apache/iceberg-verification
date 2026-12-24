@@ -18,7 +18,7 @@
 SHELL := bash
 PYTHON ?= python3
 PRETTIER := npx --no-install prettier
-FIXTURES := "table-spec/**/cases.json" "rest-catalog/**/cases.json"
+FIXTURES := "table-spec/**/cases.json" "rest-spec/**/cases.json"
 VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
@@ -81,8 +81,8 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	assert_reject "spec_ref not pinned to a commit" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"format/spec.md#x"}]}'; \
 	assert_reject "spec_ref pinned to a branch" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/main/format/spec.md#x"}]}'; \
 	assert_reject "valid:true with no decoded" '{"cases":[{"id":"a","valid":true,"input":"int","clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
-	assert_accept "well-formed REST catalog case" '{"cases":[{"id":"a","valid":true,"input":null,"decoded":null}]}' rest-catalog/read-restrictions; \
-	assert_reject "REST catalog case missing decoded" '{"cases":[{"id":"a","valid":true,"input":null}]}' rest-catalog/read-restrictions; \
+	assert_accept "well-formed REST catalog case" '{"cases":[{"id":"a","valid":true,"input":null,"decoded":null}]}' rest-spec/read-restrictions; \
+	assert_reject "REST catalog case missing decoded" '{"cases":[{"id":"a","valid":true,"input":null}]}' rest-spec/read-restrictions; \
 	assert_reject "valid:false carrying decoded" '{"cases":[{"id":"a","valid":false,"input":"bad","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
 	assert_reject "unknown property" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x","spec-ref":"typo"}]}'; \
 	assert_reject "duplicate id in a surface" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"},{"id":"a","valid":true,"input":"long","decoded":{"type":"long"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \

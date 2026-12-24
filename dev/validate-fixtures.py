@@ -517,7 +517,7 @@ def main():
 
     files = sorted(
         path
-        for spec in ("table-spec", "rest-catalog")
+        for spec in ("table-spec", "rest-spec")
         for path in glob.glob(f"{root}/{spec}/**/cases.json", recursive=True)
     )
     if not files:
