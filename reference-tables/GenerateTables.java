@@ -36,7 +36,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.hadoop.conf.Configuration;
@@ -79,6 +82,13 @@ import org.apache.iceberg.types.TypeUtil;
 import org.apache.iceberg.types.Types;
 import org.apache.iceberg.util.CharSequenceSet;
 import org.apache.iceberg.util.JsonUtil;
+import org.apache.iceberg.variants.PhysicalType;
+import org.apache.iceberg.variants.ShreddedObject;
+import org.apache.iceberg.variants.ValueArray;
+import org.apache.iceberg.variants.Variant;
+import org.apache.iceberg.variants.VariantMetadata;
+import org.apache.iceberg.variants.VariantValue;
+import org.apache.iceberg.variants.Variants;
 
 /**
  * Writes reference tables from the Input block in each table's README.md.
@@ -545,6 +555,8 @@ public class GenerateTables {
               value(type.asMapType().valueType(), values.get(i)));
         }
         return map;
+      case VARIANT:
+        return variant(node);
       default:
         break;
     }
@@ -561,6 +573,131 @@ public class GenerateTables {
       bytes[i] = (byte) Integer.parseInt(text.substring(2 * i, 2 * i + 2), 16);
     }
     return bytes;
+  }
+
+  // variant values, in the tagged form reference-tables/README.md describes: each node is a JSON object
+  // with one key, the node's type, whose value is the node's value
+
+  /** One variant value with its own metadata, whose dictionary holds every field name in it. */
+  static Variant variant(JsonNode node) {
+    Set<String> names = new TreeSet<>();
+    fieldNames(node, names);
+    VariantMetadata metadata = Variants.metadata(names);
+    return Variant.of(metadata, variantValue(metadata, node));
+  }
+
+  static void fieldNames(JsonNode node, Set<String> names) {
+    String tag = tag(node);
+    JsonNode value = node.get(tag);
+    if (tag.equals("object")) {
+      value.fieldNames().forEachRemaining(names::add);
+      value.elements().forEachRemaining(child -> fieldNames(child, names));
+    } else if (tag.equals("array")) {
+      value.elements().forEachRemaining(child -> fieldNames(child, names));
+    }
+  }
+
+  static String tag(JsonNode node) {
+    if (node == null || !node.isObject() || node.size() != 1) {
+      throw new IllegalArgumentException("A variant node is an object with one key: " + node);
+    }
+    return node.fieldNames().next();
+  }
+
+  static VariantValue variantValue(VariantMetadata metadata, JsonNode node) {
+    String tag = tag(node);
+    JsonNode value = node.get(tag);
+    switch (tag) {
+      case "object":
+        check(value.isObject(), tag, value);
+        ShreddedObject object = Variants.object(metadata);
+        value
+            .fields()
+            .forEachRemaining(e -> object.put(e.getKey(), variantValue(metadata, e.getValue())));
+        return object;
+      case "array":
+        check(value.isArray(), tag, value);
+        ValueArray array = Variants.array();
+        value.elements().forEachRemaining(e -> array.add(variantValue(metadata, e)));
+        return array;
+      case "null":
+        check(value.isNull(), tag, value);
+        return Variants.ofNull();
+      case "boolean":
+        check(value.isBoolean(), tag, value);
+        return Variants.of(value.booleanValue());
+      case "int8":
+        return Variants.of((byte) integer(tag, value, Byte.MIN_VALUE, Byte.MAX_VALUE));
+      case "int16":
+        return Variants.of((short) integer(tag, value, Short.MIN_VALUE, Short.MAX_VALUE));
+      case "int32":
+        return Variants.of(integer(tag, value, Integer.MIN_VALUE, Integer.MAX_VALUE));
+      case "int64":
+        check(value.isTextual(), tag, value);
+        return Variants.of(Long.parseLong(value.textValue()));
+      case "float":
+        check(value.isNumber() && (double) value.floatValue() == value.doubleValue(), tag, value);
+        return Variants.of(value.floatValue());
+      case "double":
+        check(value.isNumber() && Double.isFinite(value.doubleValue()), tag, value);
+        return Variants.of(value.doubleValue());
+      case "decimal4":
+      case "decimal8":
+      case "decimal16":
+        BigDecimal decimal = new BigDecimal(text(tag, value, "-?\\d+(\\.\\d+)?"));
+        check(decimal.precision() <= 38 && decimal.scale() <= 38, tag, value);
+        VariantValue number = Variants.of(decimal);
+        check(number.type() == PhysicalType.valueOf(tag.toUpperCase(Locale.ROOT)), tag, value);
+        return number;
+      case "date":
+        return Variants.ofIsoDate(text(tag, value, "\\d{4}-\\d{2}-\\d{2}"));
+      case "time":
+        return Variants.ofIsoTime(text(tag, value, TIME + "\\.\\d{6}"));
+      case "timestamptz":
+        return Variants.ofIsoTimestamptz(text(tag, value, DATE_TIME + "\\.\\d{6}\\+00:00"));
+      case "timestamp":
+        return Variants.ofIsoTimestampntz(text(tag, value, DATE_TIME + "\\.\\d{6}"));
+      case "timestamptz_ns":
+        return Variants.ofIsoTimestamptzNanos(
+            text(tag, value, DATE_TIME + "\\.\\d{9}\\+00:00"));
+      case "timestamp_ns":
+        return Variants.ofIsoTimestampntzNanos(text(tag, value, DATE_TIME + "\\.\\d{9}"));
+      case "binary":
+        return Variants.of(ByteBuffer.wrap(hex(text(tag, value, "([0-9A-F]{2})*"))));
+      case "string":
+        check(value.isTextual(), tag, value);
+        return Variants.of(value.textValue());
+      case "uuid":
+        return Variants.ofUUID(
+            text(tag, value, "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
+      default:
+        throw new IllegalArgumentException("Unknown variant type " + tag);
+    }
+  }
+
+  static final String TIME = "\\d{2}:\\d{2}:\\d{2}";
+  static final String DATE_TIME = "\\d{4}-\\d{2}-\\d{2}T" + TIME;
+
+  static void check(boolean ok, String tag, JsonNode value) {
+    if (!ok) {
+      throw new IllegalArgumentException("Not a valid " + tag + " value: " + value);
+    }
+  }
+
+  static int integer(String tag, JsonNode value, long min, long max) {
+    check(
+        value.isIntegralNumber()
+            && value.canConvertToLong()
+            && value.longValue() >= min
+            && value.longValue() <= max,
+        tag,
+        value);
+    return value.intValue();
+  }
+
+  static String text(String tag, JsonNode value, String pattern) {
+    check(value.isTextual() && value.textValue().matches(pattern), tag, value);
+    return value.textValue();
   }
 
   // post-processing
