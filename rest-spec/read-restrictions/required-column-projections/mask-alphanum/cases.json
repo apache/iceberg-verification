@@ -35,17 +35,6 @@
       "decoded": { "type": "string", "value": "xnx-x@x.xx,(n)x" },
       "clause": "Digits (U+0030–U+0039, 0-9) are replaced with 'n'",
       "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L3963-L3974"
-    },
-    {
-      "id": "replace-with-null-required-field",
-      "valid": false,
-      "input": {
-        "field": { "id": 1, "name": "value", "required": true, "type": "string" },
-        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "replace-with-null" }] },
-        "value": "example"
-      },
-      "clause": "a reader that receives one must fail the query.",
-      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L4031-L4032"
     }
   ]
 }

@@ -19,9 +19,25 @@
 
 # Read restrictions
 
-Apply the required column projection to the selected field and compare the
-result with `decoded`. For `valid: false`, the query must fail before returning
-any results.
+For each `valid: true` case, read the selected field with the required column
+projection and compare its type and value exactly.
+
+```text
+read_field(input.field, input.read-restrictions, input.value) == decoded
+```
+
+A `valid: false` case passes if the query fails before returning any results.
+Report failures by action directory and case ID.
+
+## Inputs
+
+Each action directory under `required-column-projections/` can be run on its
+own.
+
+- `mask-alphanum/` covers the spec example, null preservation, and Unicode
+  masking.
+- `replace-with-null/` covers query rejection when the projection targets a
+  required field.
 
 ## Case format
 
@@ -39,8 +55,8 @@ transport, storage encoding and error details to the implementation.
 
 ## Fixture provenance
 
-`cases.json` is hand-authored from the pinned REST OpenAPI clauses cited in
-each case. The masking example comes from the specification. The Unicode input
+Each `cases.json` file is hand-authored from the pinned REST OpenAPI clauses
+cited in its cases. The masking example comes from the specification. The Unicode input
 includes ASCII and non-ASCII digits, a supplementary character, a combining
 mark, and punctuation. The mask applies to each code point, including the
 combining mark. The rejection case uses a non-null input on a required field to
