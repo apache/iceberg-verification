@@ -23,12 +23,12 @@ Input to `reference-tables/GenerateTables.java`. The schema and partition spec a
 the spec's JSON forms. The single commit appends one data file holding its rows,
 written in the spec's single-value JSON keyed by field ID, with `long` values as
 strings. The spec defines no single-value JSON for `variant`, so a variant value
-is written in the tagged form described under [Variant values](#variant-values).
+is written in the tagged form described under
+[Variant values](../../README.md#variant-values).
 
 ## Scope
 
-Variant: one append of one data file whose `variant` column covers each shape a
-reader decodes. The rows hold an object with a nested object, an array of mixed
+Variant: one append of one data file with a `variant` column. The rows hold an object with a nested object, an array of mixed
 elements that include a variant null and an object, a string and an `int32` at the
 root, a variant null at the root, a SQL null, an empty object and an empty array,
 an object whose field names include one with a dot and one whose value is a
@@ -41,53 +41,14 @@ counts only the second as null in `null_value_counts`, so both appear. The
 variant encoding sorts an object's field names but fixes no order for its
 values, and calls an object an unordered collection, so `expected/scan.json`
 lists each object's fields sorted by name only as a convention; see
-[Comparing variant values](#comparing-variant-values).
+[Comparing variant values](../../README.md#comparing-variant-values).
+
+The table leaves out strings of 64 bytes or more, offsets and field IDs wider
+than one byte, negative decimals, and dates and timestamps before 1970.
 
 The data file is unshredded: the column is a Parquet group of `metadata` and
 `value`, with no `typed_value`. Shredding is a writer's choice of physical
 encoding, and reading a shredded file needs its own table.
-
-## Variant values
-
-Every variant node is a JSON object with a single key that names its type. The
-keys are this table's own names. They follow Iceberg's type names, so
-`timestamp` is the variant encoding's timestamp without time zone and
-`timestamptz` its timestamp with time zone, the reverse of the encoding's own
-"timestamp" for type ID 12. The table maps each key to the
-[variant encoding](https://github.com/apache/parquet-format/blob/master/VariantEncoding.md#encoding-types)
-basic type and primitive type ID it stands for:
-
-| Key | Encoding | Value |
-| --- | --- | --- |
-| `null` | primitive 0 | `null` |
-| `boolean` | primitive 1 (true), 2 (false) | `true` or `false` |
-| `int8`, `int16`, `int32` | primitive 3, 4, 5 | JSON number in the type's range |
-| `int64` | primitive 6 | string, following the 64-bit integer rule in `CONTRIBUTING.md` |
-| `double` | primitive 7 | JSON number |
-| `decimal4`, `decimal8`, `decimal16` | primitive 8, 9, 10 | string with no exponent; the scale is the number of digits after the point, and the precision falls in the width's band (1 to 9, 10 to 18, 19 to 38) |
-| `date` | primitive 11 | ISO-8601 date |
-| `timestamptz` | primitive 12 | ISO-8601 with offset `+00:00` and six fractional digits |
-| `timestamp` | primitive 13 | ISO-8601 without offset and with six fractional digits |
-| `float` | primitive 14 | JSON number |
-| `binary` | primitive 15 | uppercase hexadecimal, following `CONTRIBUTING.md` |
-| `string` | basic type 1 (short string) or primitive 16 | JSON string |
-| `time` | primitive 17 | ISO-8601 time with six fractional digits |
-| `timestamptz_nanos` | primitive 18 | ISO-8601 with offset `+00:00` and nine fractional digits |
-| `timestamp_nanos` | primitive 19 | ISO-8601 without offset and with nine fractional digits |
-| `uuid` | primitive 20 | lowercase hyphenated UUID string |
-| `object` | basic type 2 | JSON object from field name to variant node |
-| `array` | basic type 3 | JSON array of variant nodes |
-
-A SQL null is a JSON `null` in place of the node, as for any other column.
-
-## Comparing variant values
-
-A variant value is compared node by node. Two nodes are equal when their keys
-are equal and their values are equal. The key is compared exactly, so `int8` 1
-and `int32` 1 differ, although the encoding places them in one equivalence
-class: the assertion is that a reader returns what the file holds. Array
-elements keep their order. An object's fields are compared as a set of name and
-node pairs, because the encoding fixes no order for them.
 
 ## Input
 
@@ -174,8 +135,8 @@ node pairs, because the encoding fixes no order for them.
               "time": {"time": "12:30:45.123456"},
               "tstz": {"timestamptz": "2024-02-29T12:30:45.123456+00:00"},
               "ts": {"timestamp": "2024-02-29T12:30:45.123456"},
-              "tstz_ns": {"timestamptz_nanos": "2024-02-29T12:30:45.123456789+00:00"},
-              "ts_ns": {"timestamp_nanos": "2024-02-29T12:30:45.123456789"},
+              "tstz_ns": {"timestamptz_ns": "2024-02-29T12:30:45.123456789+00:00"},
+              "ts_ns": {"timestamp_ns": "2024-02-29T12:30:45.123456789"},
               "bin": {"binary": "DEADBEEF"},
               "uuid": {"uuid": "f79c3e09-677c-4bbd-a479-3f349cb785e7"}
             }

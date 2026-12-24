@@ -36,10 +36,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.iceberg.AppendFiles;
@@ -641,11 +642,13 @@ public class GenerateTables {
         check(value.isNumber(), tag, value);
         return Variants.of(value.doubleValue());
       case "decimal4":
-        return Variants.of(PhysicalType.DECIMAL4, decimal(tag, value, 1, 9));
       case "decimal8":
-        return Variants.of(PhysicalType.DECIMAL8, decimal(tag, value, 10, 18));
       case "decimal16":
-        return Variants.of(PhysicalType.DECIMAL16, decimal(tag, value, 19, 38));
+        BigDecimal decimal = new BigDecimal(text(tag, value, "-?\\d+(\\.\\d+)?"));
+        check(decimal.precision() <= 38 && decimal.scale() <= 38, tag, value);
+        VariantValue number = Variants.of(decimal);
+        check(number.type() == PhysicalType.valueOf(tag.toUpperCase(Locale.ROOT)), tag, value);
+        return number;
       case "date":
         return Variants.ofIsoDate(text(tag, value, "\\d{4}-\\d{2}-\\d{2}"));
       case "time":
@@ -654,10 +657,10 @@ public class GenerateTables {
         return Variants.ofIsoTimestamptz(text(tag, value, DATE_TIME + "\\.\\d{6}\\+00:00"));
       case "timestamp":
         return Variants.ofIsoTimestampntz(text(tag, value, DATE_TIME + "\\.\\d{6}"));
-      case "timestamptz_nanos":
+      case "timestamptz_ns":
         return Variants.ofIsoTimestamptzNanos(
             text(tag, value, DATE_TIME + "\\.\\d{9}\\+00:00"));
-      case "timestamp_nanos":
+      case "timestamp_ns":
         return Variants.ofIsoTimestampntzNanos(text(tag, value, DATE_TIME + "\\.\\d{9}"));
       case "binary":
         return Variants.of(ByteBuffer.wrap(hex(text(tag, value, "([0-9A-F]{2})*"))));
@@ -695,16 +698,6 @@ public class GenerateTables {
   static String text(String tag, JsonNode value, String pattern) {
     check(value.isTextual() && value.textValue().matches(pattern), tag, value);
     return value.textValue();
-  }
-
-  /** A plain decimal string whose precision is in the band the variant decimal table gives. */
-  static BigDecimal decimal(String tag, JsonNode value, int minPrecision, int maxPrecision) {
-    BigDecimal decimal = new BigDecimal(text(tag, value, "-?\\d+(\\.\\d+)?"));
-    check(
-        decimal.precision() >= minPrecision && decimal.precision() <= maxPrecision,
-        tag,
-        value);
-    return decimal;
   }
 
   // post-processing
