@@ -1,6 +1,30 @@
 {
   "cases": [
     {
+      "id": "replace-with-null-optional-field",
+      "valid": true,
+      "input": {
+        "field": { "id": 1, "name": "value", "required": false, "type": "string" },
+        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "replace-with-null" }] },
+        "value": "example"
+      },
+      "decoded": { "type": "string", "value": null },
+      "clause": "Replaces the column value with NULL.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L4029"
+    },
+    {
+      "id": "replace-with-null-null-input",
+      "valid": true,
+      "input": {
+        "field": { "id": 1, "name": "value", "required": false, "type": "string" },
+        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "replace-with-null" }] },
+        "value": null
+      },
+      "decoded": { "type": "string", "value": null },
+      "clause": "NULL input is preserved (NULL -> NULL).",
+      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L4029"
+    },
+    {
       "id": "replace-with-null-required-field",
       "valid": false,
       "input": {

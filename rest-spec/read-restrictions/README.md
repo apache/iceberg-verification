@@ -36,8 +36,8 @@ own.
 
 - `mask-alphanum/` covers the spec example, null preservation, and Unicode
   masking.
-- `replace-with-null/` covers query rejection when the projection targets a
-  required field.
+- `replace-with-null/` covers replacing a non-null value on an optional field,
+  preserving a null input, and rejecting the action on a required field.
 
 ## Case format
 
