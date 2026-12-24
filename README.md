@@ -46,12 +46,13 @@ Fixtures are what everything else is built on. Tooling that runs them may
 follow, and today each consumer writes its own assertions.
 
 This repository validates artifacts, and behavior the spec defines
-definitively, such as a function or transformation and its result, or the
-response the REST catalog specification requires for a request. Behavior the
-spec does not fix is out of scope. Engine query results, catalog server and
-client behavior the REST catalog specification does not define, and physical
-encoding choices such as compression codec and file format writer version are
-examples of behavior left open to implementations.
+definitively, such as a function or transformation and its result, or behavior
+the REST catalog specification requires of a catalog or a client, such as the
+response to a request. Behavior the spec does not fix is out of scope. Engine
+query results, catalog server and client behavior the REST catalog
+specification does not define, and physical encoding choices such as
+compression codec and file format writer version are examples of behavior left
+open to implementations.
 
 Adoption is by self-election and is incremental. An implementation pins this
 repository to a commit, runs the surfaces it opts into, and bumps that pin
