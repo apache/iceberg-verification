@@ -18,7 +18,7 @@
 SHELL := bash
 PYTHON ?= python3
 PRETTIER := npx --no-install prettier
-FIXTURES := "table-spec/**/cases.json"
+FIXTURES := "{table-spec,gcm-stream-spec}/**/cases.json"
 VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
@@ -111,6 +111,36 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	  fi; \
 	  echo "ok: rejected ($$1)"; \
 	}; \
+	run_gcm_validator() { \
+	  d="$$(mktemp -d)"; \
+	  mkdir -p "$$d/gcm-stream-spec/$$2/$${3:-aes-128}"; \
+	  printf '%s' "$$1" > "$$d/gcm-stream-spec/$$2/$${3:-aes-128}/cases.json"; \
+	  printf 'AGS1\000\000\000\000' > "$$d/gcm-stream-spec/$$2/$${3:-aes-128}/zero-block-length.ags1"; \
+	  rc=0; out="$$($(VENV_PYTHON) dev/validate-fixtures.py "$$d" 2>&1)" || rc=$$?; \
+	  rm -rf "$$d"; \
+	}; \
+	assert_gcm_accept() { \
+	  run_gcm_validator "$$2" "$$3" "$$4"; \
+	  if [ "$$rc" -ne 0 ]; then \
+	    echo "FAILED: validator rejected a well-formed fixture ($$1)"; echo "$$out"; exit 1; \
+	  fi; \
+	  echo "ok: accepted ($$1)"; \
+	}; \
+	assert_gcm_reject() { \
+	  run_gcm_validator "$$2" "$$4" "$$5"; \
+	  if [ "$$rc" -ne 1 ] || ! grep -q '^FAILED: ' <<< "$$out" || ! grep -Fq "$$3" <<< "$$out"; then \
+	    echo "FAILED: validator did not reject a malformed fixture ($$1) with '$$3', exit code $$rc"; echo "$$out"; exit 1; \
+	  fi; \
+	  echo "ok: rejected ($$1)"; \
+	}; \
+	assert_gcm_accept "well-formed gcm encryption case" '{"cases":[{"id":"a","valid":true,"input":{"key":"000102030405060708090A0B0C0D0E0F","aad_prefix":"","block_length":"1048576","plaintext":{"length":"17","repeat":"00"}},"decoded":{"header":"4147533100001000","file_length":"53","block_count":1},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' encryption; \
+	assert_gcm_reject "gcm encryption file length off by one" '{"cases":[{"id":"a","valid":true,"input":{"key":"000102030405060708090A0B0C0D0E0F","aad_prefix":"","block_length":"1048576","plaintext":{"length":"17","repeat":"00"}},"decoded":{"header":"4147533100001000","file_length":"54","block_count":1},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' 'expected "53", found "54"' encryption; \
+	assert_gcm_reject "gcm key size outside its directory" '{"cases":[{"id":"a","valid":true,"input":{"key":"000102030405060708090A0B0C0D0E0F","aad_prefix":"","block_length":"1048576","plaintext":{"length":"17","repeat":"00"}},"decoded":{"header":"4147533100001000","file_length":"53","block_count":1},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' 'input/key must be 24 bytes' encryption aes-192; \
+	assert_gcm_reject "gcm empty plaintext" '{"cases":[{"id":"a","valid":true,"input":{"key":"000102030405060708090A0B0C0D0E0F","aad_prefix":"","block_length":"1048576","plaintext":{"length":"0","repeat":"00"}},"decoded":{"header":"4147533100001000","file_length":"8","block_count":1},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' 'cases/0/input/plaintext/length' encryption; \
+	assert_gcm_reject "gcm lowercase key" '{"cases":[{"id":"a","valid":true,"input":{"key":"000102030405060708090a0b0c0d0e0f","aad_prefix":"","block_length":"1048576","plaintext":{"length":"17","repeat":"00"}},"decoded":{"header":"4147533100001000","file_length":"53","block_count":1},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' 'cases/0/input/key' encryption; \
+	assert_gcm_reject "gcm decryption file missing" '{"cases":[{"id":"a","valid":false,"input":{"file":"missing.ags1","key":"000102030405060708090A0B0C0D0E0F","aad_prefix":"","file_length":"53"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' "input/file 'missing.ags1' does not exist" decryption; \
+	assert_gcm_reject "gcm valid case with a zero BlockLength" '{"cases":[{"id":"a","valid":true,"input":{"file":"zero-block-length.ags1","key":"000102030405060708090A0B0C0D0E0F","aad_prefix":"","file_length":"8"},"decoded":{"length":"1","repeat":"00"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' 'must declare a positive BlockLength' decryption; \
+	assert_gcm_reject "gcm invalid decryption case carrying decoded" '{"cases":[{"id":"a","valid":false,"decoded":{"length":"17","repeat":"00"},"input":{"file":"missing.ags1","key":"000102030405060708090A0B0C0D0E0F","aad_prefix":"","file_length":"53"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/gcm-stream-spec.md#s"}]}' 'False schema does not allow' decryption; \
 	assert_partition_transform_accept "well-formed partition transform" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"int","values":[34,null]},"decoded":{"result_types":["int"],"values":[79,null]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
 	assert_partition_transform_accept "computed bucket value" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"int","values":[null,34]},"decoded":{"result_types":["int"],"values":[null,79]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' bucket; \
 	assert_partition_transform_reject "incorrect bucket value" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"int","values":[null,34]},"decoded":{"result_types":["int"],"values":[null,78]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'expected 79, found 78' bucket; \
