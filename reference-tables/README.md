@@ -277,7 +277,7 @@ single-value serialization, which writes a `long` as a JSON number.
 
 The spec defines no single-value JSON for `variant`, so a variant value is
 written in a tagged form instead: each node is an object with one key that names
-its type. `v3/variant-parquet-data/README.md` defines it.
+its type, as described under [Variant values](#variant-values).
 
 The rows in each file were produced by a full scan at each snapshot with
 PyIceberg 0.12.0, encoded as above and sorted by `id`. They were checked against
@@ -299,9 +299,40 @@ against the same read with no Iceberg library and against scans with PyIceberg
 and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
 the row lineage columns returns the same rows. The rows of
 `v3/variant-parquet-data` were also derived from its Input, with each object's
-fields sorted by name, and an Iceberg Java 1.11.0 generic scan returns the same
-rows. PyIceberg 0.12.0 cannot load a table
-with a `variant` column.
+fields sorted by name, and iceberg-go 07cb805 decodes the same ten values.
+
+### Variant values
+
+Every variant node is a JSON object with a single key that names its type. The
+timestamp keys are Iceberg's type names, so `timestamp` is the variant encoding's
+timestamp without time zone and `timestamptz` its timestamp with time zone, the
+reverse of the encoding's own "timestamp" for type ID 12. The other keys are the
+encoding's names. The table maps each key to the
+[variant encoding](https://github.com/apache/parquet-format/blob/master/VariantEncoding.md#encoding-types)
+basic type and primitive type ID it stands for:
+
+| Key | Encoding | Value |
+| --- | --- | --- |
+| `null` | primitive 0 | `null` |
+| `boolean` | primitive 1 (true), 2 (false) | `true` or `false` |
+| `int8`, `int16`, `int32` | primitive 3, 4, 5 | JSON number in the type's range |
+| `int64` | primitive 6 | string, following the 64-bit integer rule in `CONTRIBUTING.md` |
+| `double` | primitive 7 | JSON number |
+| `decimal4`, `decimal8`, `decimal16` | primitive 8, 9, 10 | string with no exponent; the scale is the number of digits after the point, and the precision falls in the width's band (1 to 9, 10 to 18, 19 to 38) |
+| `date` | primitive 11 | ISO-8601 date |
+| `timestamptz` | primitive 12 | ISO-8601 with offset `+00:00` and six fractional digits |
+| `timestamp` | primitive 13 | ISO-8601 without offset and with six fractional digits |
+| `float` | primitive 14 | JSON number |
+| `binary` | primitive 15 | uppercase hexadecimal, following `CONTRIBUTING.md` |
+| `string` | basic type 1 (short string) or primitive 16 | JSON string |
+| `time` | primitive 17 | ISO-8601 time with six fractional digits |
+| `timestamptz_ns` | primitive 18 | ISO-8601 with offset `+00:00` and nine fractional digits |
+| `timestamp_ns` | primitive 19 | ISO-8601 without offset and with nine fractional digits |
+| `uuid` | primitive 20 | lowercase hyphenated UUID string |
+| `object` | basic type 2 | JSON object from field name to variant node |
+| `array` | basic type 3 | JSON array of variant nodes |
+
+A SQL null is a JSON `null` in place of the node, as for any other column.
 
 ## Procedure
 
@@ -318,7 +349,26 @@ Each value is decoded as the type the table schema gives its field ID, or as
 `long` for the two row lineage field IDs, and compared as that decoded value. The returned rows and `rows` are then compared
 as multisets, because the spec fixes no row order for a scan. List elements keep
 their order. Map entries are compared as a set of key and value pairs, because
-a map fixes no entry order. A `variant` value is compared as its table's README
-describes.
+a map fixes no entry order. A `variant` value is compared as described under
+[Comparing variant values](#comparing-variant-values).
 
 Every difference is reported, naming the table, the snapshot, and the row.
+
+### Comparing variant values
+
+A variant value is compared node by node, each node as the value its key decodes
+to. Where the encoding places several types in one
+[equivalence class](https://github.com/apache/parquet-format/blob/master/VariantEncoding.md#encoding-types),
+their nodes are compared by value:
+
+- `int8` to `int64` and the three decimals are compared as numbers, so `int32` 7,
+  `int64` 7 and `decimal4` `7.00` are equal, as are `12.340` and `12.34`.
+- `timestamptz` and `timestamptz_ns` are compared as instants, so the offsets `Z`
+  and `+00:00` are the same.
+- `timestamp` and `timestamp_ns` are compared as local date and time.
+
+Otherwise two nodes need the same key and the same value. `float` and `double`
+are different classes, and `-0.0` differs from `0.0`. The tagged form cannot
+write `NaN` or an infinity, so it does not cover them. Array elements keep their
+order. An object's fields are compared as a set of name and node pairs, because
+the encoding fixes no order for them.
