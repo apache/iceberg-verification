@@ -28,13 +28,14 @@ is written in the tagged form described under
 
 ## Scope
 
-Variant: one append of one data file with a `variant` column. The rows hold an object with a nested object, an array of mixed
-elements that include a variant null and an object, a string and an `int32` at the
-root, a variant null at the root, a SQL null, an empty object and an empty array,
-an object whose field names include one with a dot and one whose value is a
-variant null, and an object holding every primitive that JSON cannot represent:
-`int8`, `int16`, `int64`, `float`, `double`, the three decimal widths, `date`,
-`time`, the four timestamps, `binary` and `uuid`.
+Variant: one append of one data file with a `variant` column. The rows hold an
+object with a nested object, an array of mixed elements that include a variant
+null and an object, a string and an `int32` at the root, a variant null at the
+root, a SQL null, an empty object and an empty array, an object whose field
+names include one with a dot and one whose value is a variant null, and an
+object holding every primitive that JSON cannot represent: `int8`, `int16`,
+`int64`, `float`, `double`, the three decimal widths, `date`, `time`, the four
+timestamps, `binary` and `uuid`.
 
 A variant null at the root and a SQL null are different values, and the spec
 counts only the second as null in `null_value_counts`, so both appear. The
@@ -43,8 +44,10 @@ values, and calls an object an unordered collection, so `expected/scan.json`
 lists each object's fields sorted by name only as a convention; see
 [Comparing variant values](../../README.md#comparing-variant-values).
 
-The table leaves out strings of 64 bytes or more, offsets and field IDs wider
-than one byte, negative decimals, and dates and timestamps before 1970.
+The table leaves out strings of 64 bytes or more, objects and arrays with more
+than 255 elements, offsets and field IDs wider than one byte, negative decimals,
+and dates and timestamps before 1970. They need more or larger values, and are
+left to a later table.
 
 The data file is unshredded: the column is a Parquet group of `metadata` and
 `value`, with no `typed_value`. Shredding is a writer's choice of physical

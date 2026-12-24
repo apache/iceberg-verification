@@ -575,7 +575,7 @@ public class GenerateTables {
     return bytes;
   }
 
-  // variant values, in the tagged form the table README describes: each node is a JSON object
+  // variant values, in the tagged form reference-tables/README.md describes: each node is a JSON object
   // with one key, the node's type, whose value is the node's value
 
   /** One variant value with its own metadata, whose dictionary holds every field name in it. */
@@ -639,7 +639,7 @@ public class GenerateTables {
         check(value.isNumber() && (double) value.floatValue() == value.doubleValue(), tag, value);
         return Variants.of(value.floatValue());
       case "double":
-        check(value.isNumber(), tag, value);
+        check(value.isNumber() && Double.isFinite(value.doubleValue()), tag, value);
         return Variants.of(value.doubleValue());
       case "decimal4":
       case "decimal8":

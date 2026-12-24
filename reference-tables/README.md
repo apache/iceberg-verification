@@ -304,10 +304,10 @@ fields sorted by name, and iceberg-go 07cb805 decodes the same ten values.
 ### Variant values
 
 Every variant node is a JSON object with a single key that names its type. The
-timestamp keys are Iceberg's type names, so `timestamp` is the variant encoding's
-timestamp without time zone and `timestamptz` its timestamp with time zone, the
-reverse of the encoding's own "timestamp" for type ID 12. The other keys are the
-encoding's names. The table maps each key to the
+`time` and timestamp keys are Iceberg's type names, so `timestamp` is the variant
+encoding's timestamp without time zone and `timestamptz` its timestamp with time
+zone, the reverse of the encoding's own "timestamp" for type ID 12. The other
+keys are the encoding's names. The table maps each key to the
 [variant encoding](https://github.com/apache/parquet-format/blob/master/VariantEncoding.md#encoding-types)
 basic type and primitive type ID it stands for:
 
@@ -368,7 +368,8 @@ their nodes are compared by value:
 - `timestamp` and `timestamp_ns` are compared as local date and time.
 
 Otherwise two nodes need the same key and the same value. `float` and `double`
-are different classes, and `-0.0` differs from `0.0`. The tagged form cannot
-write `NaN` or an infinity, so it does not cover them. Array elements keep their
-order. An object's fields are compared as a set of name and node pairs, because
-the encoding fixes no order for them.
+are different classes. The tagged form cannot write `NaN` or an infinity, and
+whether `-0.0` equals `0.0` is an open question, as in
+`v2/primitive-types-parquet-data`, so no table holds any of them. Array elements
+keep their order. An object's fields are compared as a set of name and node
+pairs, because the encoding fixes no order for them.
