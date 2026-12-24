@@ -515,7 +515,11 @@ def main():
         _load_schema("cases.partition-transforms.schema.json")
     )
 
-    files = sorted(glob.glob(f"{root}/table-spec/**/cases.json", recursive=True))
+    files = sorted(
+        path
+        for spec in ("table-spec", "rest-catalog")
+        for path in glob.glob(f"{root}/{spec}/**/cases.json", recursive=True)
+    )
     if not files:
         print("no cases.json files found", file=sys.stderr)
         return 1
@@ -551,10 +555,9 @@ def main():
 
         cases = doc.get("cases") if isinstance(doc, dict) else None
         if isinstance(cases, list):
-            # ids are unique per surface (the top-level dir under table-spec), so a
-            # future surface may reuse names like int/string/timestamp.
-            parts = _rel(os.path.relpath(path, root)).split("/")
-            surface = parts[parts.index("table-spec") + 1] if "table-spec" in parts and parts.index("table-spec") + 1 < len(parts) else parts[0]
+            # IDs are unique within the first directory under each spec root.
+            surface = _rel(os.path.dirname(os.path.relpath(path, root))).split("/")
+            surface = "/".join(surface[:2])
             for i, case in enumerate(cases):
                 if isinstance(case, dict) and isinstance(case.get("id"), str) and case["id"]:
                     cid = case["id"]
