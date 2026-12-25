@@ -1,6 +1,21 @@
 {
   "cases": [
     {
+      "id": "empty-schema",
+      "valid": true,
+      "input": { "type": "struct", "schema-id": 0, "fields": [] },
+      "decoded": { "schema-id": 0, "identifier-field-ids": [], "fields": [] },
+      "clause": "Schemas are serialized as a JSON object with the same fields as a struct in the table below, and the following additional fields:",
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#schemas"
+    },
+    {
+      "id": "reject-missing-fields",
+      "valid": false,
+      "input": { "type": "struct", "schema-id": 0 },
+      "clause": "Schemas are serialized as a JSON object with the same fields as a struct in the table below, and the following additional fields:",
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#schemas"
+    },
+    {
       "id": "flat-required-and-optional",
       "valid": true,
       "input": {
