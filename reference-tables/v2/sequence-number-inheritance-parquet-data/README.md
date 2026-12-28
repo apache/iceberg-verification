@@ -17,7 +17,7 @@
   ~ under the License.
   -->
 
-# v2/rewritten-manifests-deletes-parquet-data
+# v2/sequence-number-inheritance-parquet-data
 
 Input to `reference-tables/GenerateTables.java`. The schema and partition spec are
 the spec's JSON forms. The first commit appends one data file holding its rows,

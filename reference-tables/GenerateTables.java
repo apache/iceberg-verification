@@ -61,7 +61,6 @@ import org.apache.iceberg.SchemaParser;
 import org.apache.iceberg.StructLike;
 import org.apache.iceberg.Table;
 import org.apache.iceberg.TableProperties;
-import org.apache.iceberg.UpdatePartitionSpec;
 import org.apache.iceberg.UpdateSchema;
 import org.apache.iceberg.data.GenericRecord;
 import org.apache.iceberg.data.InternalRecordWrapper;
@@ -79,7 +78,6 @@ import org.apache.iceberg.io.DataWriter;
 import org.apache.iceberg.io.DeleteWriteResult;
 import org.apache.iceberg.io.OutputFile;
 import org.apache.iceberg.parquet.Parquet;
-import org.apache.iceberg.transforms.Transforms;
 import org.apache.iceberg.types.Type;
 import org.apache.iceberg.types.TypeUtil;
 import org.apache.iceberg.types.Types;
@@ -172,10 +170,6 @@ public class GenerateTables {
       }
       if (commit.has("schema-updates")) {
         updateSchema(table, commit.get("schema-updates"));
-        continue;
-      }
-      if (commit.has("spec-updates")) {
-        updateSpec(table, commit.get("spec-updates"));
         continue;
       }
       if (commit.has("overwrite")) {
@@ -347,17 +341,6 @@ public class GenerateTables {
       records.add(record(rowSchema.asStruct(), row));
     }
 
-    // A delete may be written under an older spec than the table's current one, such as an
-    // unpartitioned spec, whose deletes apply globally.
-    PartitionSpec spec = table.spec();
-    if (ed.has("spec-id")) {
-      spec = table.specs().get(ed.get("spec-id").intValue());
-      if (spec == null) {
-        throw new IllegalArgumentException("No partition spec " + ed.get("spec-id"));
-      }
-    }
-    StructLike partition = partition(spec, ed.get("partition"));
-
     RowDelta delta = table.newRowDelta();
     addDataFiles(table, delta, ed);
 
@@ -366,8 +349,7 @@ public class GenerateTables {
     EqualityDeleteWriter<Record> writer =
         Parquet.writeDeletes(table.io().newOutputFile(location))
             .createWriterFunc(GenericParquetWriter::create)
-            .withSpec(spec)
-            .withPartition(partition)
+            .withSpec(table.spec())
             .rowSchema(rowSchema)
             .equalityFieldIds(new ArrayList<>(ids))
             .buildEqualityWriter();
@@ -377,33 +359,6 @@ public class GenerateTables {
       }
     }
     delta.addDeletes(writer.toDeleteFile()).commit();
-  }
-
-  /**
-   * A delete file's partition tuple, keyed by partition field name, in the internal form a data
-   * file's PartitionKey holds. It must name exactly the spec's fields, and none if it is
-   * unpartitioned.
-   */
-  static StructLike partition(PartitionSpec spec, JsonNode node) {
-    Set<String> names = new HashSet<>();
-    if (node != null) {
-      node.fieldNames().forEachRemaining(names::add);
-    }
-    Types.StructType type = spec.partitionType();
-    Set<String> expected = new HashSet<>();
-    type.fields().forEach(field -> expected.add(field.name()));
-    if (!names.equals(expected)) {
-      throw new IllegalArgumentException(
-          "Partition " + node + " must hold exactly " + expected + " for spec " + spec.specId());
-    }
-    if (!spec.isPartitioned()) {
-      return null;
-    }
-    Record record = GenericRecord.create(type);
-    for (Types.NestedField field : type.fields()) {
-      record.setField(field.name(), value(field.type(), node.get(field.name())));
-    }
-    return new InternalRecordWrapper(type).wrap(record);
   }
 
   /** Writes the data files a row delta adds in the same commit, and adds them to it. */
@@ -471,24 +426,6 @@ public class GenerateTables {
     }
     update.commit();
     // A schema commit leaves the table's cached metadata stale, and finish() reads it.
-    table.refresh();
-  }
-
-  /** One spec commit of add-field actions, each a transform of a source column. No snapshot. */
-  static void updateSpec(Table table, JsonNode updates) {
-    UpdatePartitionSpec update = table.updateSpec();
-    for (JsonNode u : updates) {
-      String action = u.get("action").asText();
-      if (!action.equals("add-field")) {
-        throw new IllegalArgumentException("Unknown spec update action " + action);
-      }
-      update.addField(
-          u.get("name").asText(),
-          Expressions.transform(
-              u.get("source").asText(), Transforms.fromString(u.get("transform").asText())));
-    }
-    update.commit();
-    // As for a schema commit, write() and finish() read the table's cached metadata.
     table.refresh();
   }
 
