@@ -217,6 +217,13 @@
       "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
     },
     {
+      "id": "decimal-trailing-text",
+      "valid": false,
+      "input": "decimal(9,2)foo",
+      "clause": "Appendix C: JSON string: \"decimal(<P>, <S>)\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
+    },
+    {
       "id": "fixed-empty-length",
       "valid": false,
       "input": "fixed[]",
@@ -235,6 +242,13 @@
       "valid": false,
       "input": "fixed[abc]",
       "clause": "Appendix C: fixed length is an integer",
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
+    },
+    {
+      "id": "fixed-trailing-text",
+      "valid": false,
+      "input": "fixed[16]foo",
+      "clause": "Appendix C: JSON string: \"fixed[<L>]\"",
       "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
     },
     {
