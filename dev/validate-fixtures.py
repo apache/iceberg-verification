@@ -36,6 +36,7 @@ import jsonschema
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_DIR = os.path.join(HERE, "schema")
+READ_RESTRICTIONS_PROJECTIONS = "rest-spec/read-restrictions/required-column-projections/"
 
 
 def _load_schema(name):
@@ -507,12 +508,28 @@ def _computed_value_errors(path, doc):
     return errors
 
 
+def _read_restrictions_errors(path, doc, action_directory):
+    errors = []
+    for index, case in enumerate(doc["cases"]):
+        case_input = case["input"]
+        projection = case_input["read-restrictions"]["required-column-projections"][0]
+        location = f"{path}: cases/{index}/input/read-restrictions/required-column-projections/0"
+        if projection["field-id"] != case_input["field"]["id"]:
+            errors.append(f"{location}/field-id: must match input.field.id")
+        if projection["action"] != action_directory:
+            errors.append(f"{location}/action: must match action directory '{action_directory}'")
+    return errors
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     base_validator = jsonschema.Draft202012Validator(_load_schema("cases.base.schema.json"))
     types_validator = jsonschema.Draft202012Validator(_load_schema("cases.types.schema.json"))
     partition_transforms_validator = jsonschema.Draft202012Validator(
         _load_schema("cases.partition-transforms.schema.json")
+    )
+    read_restrictions_validator = jsonschema.Draft202012Validator(
+        _load_schema("cases.read-restrictions.schema.json")
     )
 
     files = sorted(
@@ -536,11 +553,15 @@ def main():
             continue
 
         file_error_count = len(errors)
+        relative_path = _rel(os.path.relpath(path, root))
+        read_restrictions_projection = relative_path.startswith(READ_RESTRICTIONS_PROJECTIONS)
         validators = [base_validator]
         if _is_types_surface(path):
             validators.append(types_validator)
         if _is_partition_transforms_surface(path):
             validators.append(partition_transforms_validator)
+        if read_restrictions_projection:
+            validators.append(read_restrictions_validator)
         for validator in validators:
             for err in sorted(validator.iter_errors(doc), key=str):
                 where = "/".join(str(p) for p in err.absolute_path) or "(root)"
@@ -552,6 +573,10 @@ def main():
                     path, doc, check_values=len(errors) == file_error_count
                 )
             )
+        if read_restrictions_projection and len(errors) == file_error_count:
+            projection_path = relative_path[len(READ_RESTRICTIONS_PROJECTIONS):]
+            action_directory = projection_path.split("/", 1)[0]
+            errors.extend(_read_restrictions_errors(path, doc, action_directory))
 
         cases = doc.get("cases") if isinstance(doc, dict) else None
         if isinstance(cases, list):
