@@ -33,7 +33,31 @@
         "value": "é0١-𝟡@😀.é,(9)！"
       },
       "decoded": { "type": "string", "value": "xnx-x@x.xx,(n)x" },
-      "clause": "Digits (U+0030–U+0039, 0-9) are replaced with 'n'",
+      "clause": "All other Unicode characters (including letters, whitespace, and any punctuation not listed above) are replaced with 'x'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L3973-L3974"
+    },
+    {
+      "id": "mask-alphanum-required-field",
+      "valid": true,
+      "input": {
+        "field": { "id": 1, "name": "value", "required": true, "type": "string" },
+        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "mask-alphanum" }] },
+        "value": "A-7"
+      },
+      "decoded": { "type": "string", "value": "x-n" },
+      "clause": "Redacts the column value using the following rules to transform Unicode code points:",
+      "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L3963-L3974"
+    },
+    {
+      "id": "mask-alphanum-empty-string",
+      "valid": true,
+      "input": {
+        "field": { "id": 1, "name": "value", "required": false, "type": "string" },
+        "read-restrictions": { "required-column-projections": [{ "field-id": 1, "action": "mask-alphanum" }] },
+        "value": ""
+      },
+      "decoded": { "type": "string", "value": "" },
+      "clause": "Redacts the column value using the following rules to transform Unicode code points:",
       "spec_ref": "https://github.com/apache/iceberg/blob/6dec25e430b33a8b4f623b14940110d459581826/open-api/rest-catalog-open-api.yaml#L3963-L3974"
     }
   ]

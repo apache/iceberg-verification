@@ -26,7 +26,7 @@ projection and compare its type and value exactly.
 read_field(input.field, input.read-restrictions, input.value) == decoded
 ```
 
-A `valid: false` case passes if the query fails before returning any results.
+A `valid: false` case passes if the query fails.
 Report failures by action directory and case ID.
 
 ## Inputs
@@ -34,8 +34,8 @@ Report failures by action directory and case ID.
 Each action directory under `required-column-projections/` can be run on its
 own.
 
-- `mask-alphanum/` covers the spec example, null preservation, and Unicode
-  masking.
+- `mask-alphanum/` covers the spec example, null preservation, Unicode
+  masking, a non-null value on a required field, and an empty string.
 - `replace-with-null/` covers replacing a non-null value on an optional field,
   preserving a null input, and rejecting the action on a required field.
 
@@ -56,8 +56,10 @@ transport, storage encoding and error details to the implementation.
 ## Fixture provenance
 
 Each `cases.json` file is hand-authored from the pinned REST OpenAPI clauses
-cited in its cases. The masking example comes from the specification. The Unicode input
-includes ASCII and non-ASCII digits, a supplementary character, a combining
-mark, and punctuation. The mask applies to each code point, including the
-combining mark. The rejection case uses a non-null input on a required field to
+cited in its cases. The masking example comes from the specification. The
+Unicode input includes ASCII and non-ASCII digits, a supplementary character,
+a combining mark, and punctuation. The mask applies to each code point,
+including the combining mark. In the required-field masking case, `A` becomes
+`x`, the hyphen stays, and `7` becomes `n`. An empty string has no code points
+to replace. The rejection case uses a non-null input on a required field to
 isolate the restriction error.
