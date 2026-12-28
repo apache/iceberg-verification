@@ -65,6 +65,10 @@ Every data file is older than both delete files, so sequence numbers decide
 nothing here. A partition spec whose fields are all `void` transforms is left
 out, because the spec does not say whether it counts as unpartitioned.
 
+The spec id half of partition equality is not covered. Spec 0's partition
+tuple is empty and never equals `ed1`'s, so a reader that compares partition
+values but ignores the delete's spec id still gets every snapshot right.
+
 ## Input
 
 ```json

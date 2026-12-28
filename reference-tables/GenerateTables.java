@@ -347,8 +347,7 @@ public class GenerateTables {
       records.add(record(rowSchema.asStruct(), row));
     }
 
-    // A delete may be written under an older spec than the table's current one, such as an
-    // unpartitioned spec, whose deletes apply globally.
+    // A delete may be written under a spec other than the table's current one.
     PartitionSpec spec = table.spec();
     if (ed.has("spec-id")) {
       spec = table.specs().get(ed.get("spec-id").intValue());

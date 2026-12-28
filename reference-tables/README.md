@@ -296,12 +296,8 @@ and iceberg-go b9a9bd9. The rows of
 `v2/primitive-types-parquet-data` were also derived from its Input, then checked
 against the same read with no Iceberg library and against scans with PyIceberg
 0.12.0, Iceberg Java 1.11.0 and 1.12.0, iceberg-go a9e2cc3 and iceberg-rust
-0.11.0. The rows of `v2/position-deletes-parquet-data` were also derived from
-its Input, by the spec's scope rule for position delete files, then checked
-against the same read with no Iceberg library, applying position delete files by
-that rule, and against scans with PyIceberg 0.12.0 and 7864d4c, Iceberg Java
-1.11.0 and 1.12.0, and iceberg-go b9a9bd9. The rows of `v2/equality-deletes-parquet-data` were
-derived from its Input in the same way, by the spec's scope rule and null
+0.11.0. The rows of `v2/equality-deletes-parquet-data` were also
+derived from its Input, by the spec's scope rule and null
 matching for equality delete files, and checked against the same read with no
 Iceberg library, applying equality delete files by those rules, and against
 scans with Iceberg Java 1.11.0 and 1.12.0, and iceberg-go 603718b. The rows of
