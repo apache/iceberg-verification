@@ -18,7 +18,7 @@
 SHELL := bash
 PYTHON ?= python3
 PRETTIER := npx --no-install prettier
-FIXTURES := "table-spec/**/cases.json"
+FIXTURES := "table-spec/**/cases.json" "expressions-spec/**/cases.json"
 VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
@@ -158,7 +158,31 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	assert_partition_transform_reject "non-string binary bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"binary","values":[null,5]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
 	assert_partition_transform_reject "lowercase binary bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"binary","values":[null,"00ff"]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
 	assert_partition_transform_reject "non-string fixed bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"fixed[4]","values":[null,5]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
-	assert_partition_transform_reject "partition transform misspelled field" '{"cases":[{"id":"a","valid":true,"input":{"transform":"identity","source-type":"int","values":[1,null]},"decoded":{"result_types":["int"],"values":[1,null]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'
+	assert_partition_transform_reject "partition transform misspelled field" '{"cases":[{"id":"a","valid":true,"input":{"transform":"identity","source-type":"int","values":[1,null]},"decoded":{"result_types":["int"],"values":[1,null]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
+	run_expressions_validator() { \
+	  d="$$(mktemp -d)"; \
+	  mkdir -p "$$d/expressions-spec/json/x"; \
+	  printf '%s' "$$1" > "$$d/expressions-spec/json/x/cases.json"; \
+	  rc=0; out="$$($(VENV_PYTHON) dev/validate-fixtures.py "$$d" 2>&1)" || rc=$$?; \
+	  rm -rf "$$d"; \
+	}; \
+	assert_expressions_accept() { \
+	  run_expressions_validator "$$2"; \
+	  if [ "$$rc" -ne 0 ]; then \
+	    echo "FAILED: validator rejected a well-formed fixture ($$1)"; echo "$$out"; exit 1; \
+	  fi; \
+	  echo "ok: accepted ($$1)"; \
+	}; \
+	assert_expressions_reject() { \
+	  run_expressions_validator "$$2"; \
+	  if [ "$$rc" -ne 1 ] || ! grep -q '^FAILED: ' <<< "$$out"; then \
+	    echo "FAILED: validator did not reject a malformed fixture ($$1), exit code $$rc"; echo "$$out"; exit 1; \
+	  fi; \
+	  echo "ok: rejected ($$1)"; \
+	}; \
+	assert_expressions_accept "well-formed expression" '{"cases":[{"id":"a","valid":true,"input":{"type":"eq","left":{"type":"reference","name":"a"},"right":1},"decoded":{"type":"eq","left":{"type":"reference","id":null,"name":"a"},"right":{"type":"literal","value":1,"data-type":null}},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}'; \
+	assert_expressions_reject "decoded literal without data-type" '{"cases":[{"id":"a","valid":true,"input":1,"decoded":{"type":"literal","value":1},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}'; \
+	assert_expressions_reject "decoded reference with extra key" '{"cases":[{"id":"a","valid":true,"input":{"type":"reference","name":"a"},"decoded":{"type":"reference","id":null,"name":"a","term":"a"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}'
 
 license: ## Check ASF license headers with Apache RAT
 	dev/check-license

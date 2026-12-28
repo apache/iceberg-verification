@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "deprecated-term-name",
+      "valid": true,
+      "input": { "type": "is-null", "term": "a" },
+      "decoded": { "type": "is-null", "child": { "type": "reference", "id": null, "name": "a" } },
+      "clause": "| { \"type\": UNARY_OP, \"term\": TERM }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#backward-compatibility"
+    },
+    {
+      "id": "deprecated-term-reference",
+      "valid": true,
+      "input": { "type": "eq", "term": { "type": "reference", "term": "a" }, "value": 34 },
+      "decoded": {
+        "type": "eq",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": 34, "data-type": null }
+      },
+      "clause": "| { \"type\": CMP_OP, \"term\": TERM, \"value\": LITERAL }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#backward-compatibility"
+    },
+    {
+      "id": "deprecated-term-transform",
+      "valid": true,
+      "input": {
+        "type": "in",
+        "term": { "type": "transform", "transform": "day", "term": "ts" },
+        "values": { "type": "literals", "values": ["2024-01-01"], "data-type": "date" }
+      },
+      "decoded": {
+        "type": "in",
+        "child": {
+          "type": "apply",
+          "function": { "catalog": "iceberg_functions", "identifier": ["day"] },
+          "arguments": [{ "type": "reference", "id": null, "name": "ts" }]
+        },
+        "values": [{ "type": "literal", "value": "2024-01-01", "data-type": "date" }]
+      },
+      "clause": "TRANSFORM: { \"type\": \"transform\", \"transform\": NAME, \"term\": TERM }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#backward-compatibility"
+    },
+    {
+      "id": "deprecated-under-and",
+      "valid": true,
+      "input": {
+        "type": "and",
+        "left": { "type": "not-null", "term": "a" },
+        "right": { "type": "lt", "term": "a", "value": 10 }
+      },
+      "decoded": {
+        "type": "and",
+        "left": { "type": "not-null", "child": { "type": "reference", "id": null, "name": "a" } },
+        "right": {
+          "type": "lt",
+          "left": { "type": "reference", "id": null, "name": "a" },
+          "right": { "type": "literal", "value": 10, "data-type": null }
+        }
+      },
+      "clause": "| DEPRECATED_PREDICATE",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "id": "literal-bare-string",
+      "valid": true,
+      "input": "abc",
+      "decoded": { "type": "literal", "value": "abc", "data-type": null },
+      "clause": "LITERAL: VALUE",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "literal-object-without-data-type",
+      "valid": true,
+      "input": { "type": "literal", "value": 34 },
+      "decoded": { "type": "literal", "value": 34, "data-type": null },
+      "clause": "| { \"type\": \"literal\", \"value\": VALUE }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "literal-object-with-data-type",
+      "valid": true,
+      "input": { "type": "literal", "value": "2024-01-01", "data-type": "date" },
+      "decoded": { "type": "literal", "value": "2024-01-01", "data-type": "date" },
+      "clause": "| { \"type\": \"literal\", \"value\": VALUE, \"data-type\": DATA_TYPE }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "reference-by-id",
+      "valid": true,
+      "input": { "type": "reference", "id": 1 },
+      "decoded": { "type": "reference", "id": 1, "name": null },
+      "clause": "BOUND_REF: { \"type\": \"reference\", \"id\": ID }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "reference-by-name",
+      "valid": true,
+      "input": { "type": "reference", "name": "a" },
+      "decoded": { "type": "reference", "id": null, "name": "a" },
+      "clause": "UNBOUND_REF: { \"type\": \"reference\", \"name\": NAME }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "apply-function-ref-string",
+      "valid": true,
+      "input": { "type": "apply", "function": "f", "arguments": [{ "type": "reference", "name": "a" }] },
+      "decoded": {
+        "type": "apply",
+        "function": { "catalog": null, "identifier": ["f"] },
+        "arguments": [{ "type": "reference", "id": null, "name": "a" }]
+      },
+      "clause": "If a function reference is a string, that string is the one-part identifier and the catalog is missing/null.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "apply-function-ref-list",
+      "valid": true,
+      "input": { "type": "apply", "function": ["ns", "f"], "arguments": [] },
+      "decoded": { "type": "apply", "function": { "catalog": null, "identifier": ["ns", "f"] }, "arguments": [] },
+      "clause": "If a function reference is a list of strings, it is the function identifier and the catalog is missing/null.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "apply-function-ref-identifier",
+      "valid": true,
+      "input": { "type": "apply", "function": { "identifier": ["ns", "f"] }, "arguments": [] },
+      "decoded": { "type": "apply", "function": { "catalog": null, "identifier": ["ns", "f"] }, "arguments": [] },
+      "clause": "| { \"identifier\": [ NAME* ] }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "apply-function-ref-catalog",
+      "valid": true,
+      "input": {
+        "type": "apply",
+        "function": { "catalog": "iceberg_functions", "identifier": ["identity"] },
+        "arguments": [{ "type": "reference", "id": 1 }]
+      },
+      "decoded": {
+        "type": "apply",
+        "function": { "catalog": "iceberg_functions", "identifier": ["identity"] },
+        "arguments": [{ "type": "reference", "id": 1, "name": null }]
+      },
+      "clause": "| { \"catalog\": NAME, \"identifier\": [ NAME* ] }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "apply-nested",
+      "valid": true,
+      "input": {
+        "type": "apply",
+        "function": "f",
+        "arguments": [{ "type": "apply", "function": "g", "arguments": [{ "type": "reference", "name": "a" }, 1] }]
+      },
+      "decoded": {
+        "type": "apply",
+        "function": { "catalog": null, "identifier": ["f"] },
+        "arguments": [
+          {
+            "type": "apply",
+            "function": { "catalog": null, "identifier": ["g"] },
+            "arguments": [
+              { "type": "reference", "id": null, "name": "a" },
+              { "type": "literal", "value": 1, "data-type": null }
+            ]
+          }
+        ]
+      },
+      "clause": "FUNC_ARG: EXPR | PREDICATE",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "apply-predicate-argument",
+      "valid": true,
+      "input": {
+        "type": "apply",
+        "function": { "catalog": "iceberg_functions", "identifier": ["if_else"] },
+        "arguments": [{ "type": "is-null", "child": { "type": "reference", "name": "a" } }, "x", "y"]
+      },
+      "decoded": {
+        "type": "apply",
+        "function": { "catalog": "iceberg_functions", "identifier": ["if_else"] },
+        "arguments": [
+          { "type": "is-null", "child": { "type": "reference", "id": null, "name": "a" } },
+          { "type": "literal", "value": "x", "data-type": null },
+          { "type": "literal", "value": "y", "data-type": null }
+        ]
+      },
+      "clause": "FUNC_ARG: EXPR | PREDICATE",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "reference-without-id-or-name",
+      "valid": false,
+      "input": { "type": "reference" },
+      "clause": "REFERENCE: BOUND_REF | UNBOUND_REF",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "apply-empty-identifier-list",
+      "valid": false,
+      "input": { "type": "apply", "function": [], "arguments": [] },
+      "clause": "The function identifier consists of 0 or more namespace names followed by the function name. At least one part, the function name, is required.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#apply-function"
+    },
+    {
+      "id": "apply-empty-identifier-object",
+      "valid": false,
+      "input": { "type": "apply", "function": { "identifier": [] }, "arguments": [] },
+      "clause": "The function identifier consists of 0 or more namespace names followed by the function name. At least one part, the function name, is required.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#apply-function"
+    }
+  ]
+}
