@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iceberg.apache.org/verification/cases.single-value-serialization.schema.json",
+  "title": "Conformance cases (single-value-serialization surface extension)",
+  "description": "Extra structural constraints for table-spec/single-value-serialization. Applied on top of cases.base.schema.json by dev/validate-fixtures.py.",
+  "type": "object",
+  "required": ["cases"],
+  "additionalProperties": false,
+  "properties": {
+    "cases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "required": ["id", "valid", "input", "clause", "spec_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "valid": { "type": "boolean" },
+        "input": { "$ref": "#/$defs/input" },
+        "decoded": { "$ref": "#/$defs/decoded" },
+        "clause": { "type": "string", "minLength": 1 },
+        "spec_ref": { "type": "string", "minLength": 1 }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "$ref": "#/$defs/typeName" },
+        "bytes": { "type": "string", "pattern": "^(?:[0-9A-F]{2})*(?![\\s\\S])" },
+        "json": { "type": "string" }
+      },
+      "oneOf": [
+        { "required": ["bytes"], "not": { "required": ["json"] } },
+        { "required": ["json"], "not": { "required": ["bytes"] } }
+      ]
+    },
+    "decoded": {
+      "type": "object",
+      "required": ["value"],
+      "additionalProperties": false,
+      "properties": {
+        "value": { "type": ["null", "boolean", "number", "string", "array", "object"] }
+      }
+    },
+    "typeName": {
+      "anyOf": [
+        {
+          "enum": [
+            "boolean",
+            "int",
+            "long",
+            "float",
+            "double",
+            "date",
+            "time",
+            "timestamp",
+            "timestamptz",
+            "timestamp_ns",
+            "timestamptz_ns",
+            "string",
+            "uuid",
+            "binary"
+          ]
+        },
+        { "type": "string", "pattern": "^decimal\\([1-9][0-9]*, -?[0-9]+\\)(?![\\s\\S])" },
+        { "type": "string", "pattern": "^fixed\\[[1-9][0-9]*\\](?![\\s\\S])" },
+        { "$ref": "#/$defs/nestedType" }
+      ]
+    },
+    "nestedType": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["struct", "list", "map"] }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "struct" } } },
+          "then": {
+            "required": ["fields"],
+            "properties": {
+              "type": {},
+              "fields": { "type": "array", "items": { "$ref": "#/$defs/field" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "list" } } },
+          "then": {
+            "required": ["element-id", "element-required", "element"],
+            "properties": {
+              "type": {},
+              "element-id": { "type": "integer" },
+              "element-required": { "type": "boolean" },
+              "element": { "$ref": "#/$defs/typeName" }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "const": "map" } } },
+          "then": {
+            "required": ["key-id", "key", "value-id", "value-required", "value"],
+            "properties": {
+              "type": {},
+              "key-id": { "type": "integer" },
+              "key": { "$ref": "#/$defs/typeName" },
+              "value-id": { "type": "integer" },
+              "value-required": { "type": "boolean" },
+              "value": { "$ref": "#/$defs/typeName" }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "field": {
+      "type": "object",
+      "required": ["id", "name", "required", "type"],
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "required": { "type": "boolean" },
+        "type": { "$ref": "#/$defs/typeName" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

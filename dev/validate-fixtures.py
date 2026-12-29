@@ -24,6 +24,7 @@ schema, when present; case ids must be unique within a surface.
 
 import glob
 import json
+import math
 import os
 import re
 import struct
@@ -56,6 +57,13 @@ def _is_partition_transforms_surface(path):
     p = _rel(path)
     return "/table-spec/partition-transforms/" in p or p.startswith(
         "table-spec/partition-transforms/"
+    )
+
+
+def _is_single_value_surface(path):
+    p = _rel(path)
+    return "/table-spec/single-value-serialization/" in p or p.startswith(
+        "table-spec/single-value-serialization/"
     )
 
 
@@ -507,12 +515,420 @@ def _computed_value_errors(path, doc):
     return errors
 
 
+TIMESTAMP_ZONE = re.compile(r"(Z|[+-]\d\d:\d\d)(?![\s\S])")
+UUID_TEXT = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+SCIENTIFIC = re.compile(r"-?[1-9][0-9]*E[+-]?\d+")
+
+
+def _single_value_number(type_name, value):
+    """float and double: reject NaN, +/-infinity, -0.0, and booleans."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{type_name} must be a JSON number")
+    number = float(value)
+    if math.isnan(number) or math.isinf(number):
+        raise ValueError(f"{type_name} must not be NaN or infinity")
+    if number == 0.0 and math.copysign(1.0, number) < 0:
+        raise ValueError(f"{type_name} must not be negative zero")
+    return number
+
+
+def single_value_bytes(type_name, value):
+    """Recompute Appendix D binary single-value serialization bytes (uppercase hex)."""
+    if type_name == "boolean":
+        raise ValueError("boolean encode(true) is any non-zero byte, so it is not recomputed")
+    if type_name == "int":
+        if type(value) is not int or not -(1 << 31) <= value < (1 << 31):
+            raise ValueError("int must be a 32-bit JSON integer")
+        return struct.pack("<i", value).hex().upper()
+    if type_name == "long":
+        if not isinstance(value, str) or not re.fullmatch(r"-?(0|[1-9][0-9]*)", value):
+            raise ValueError("long must be a decimal string")
+        number = int(value)
+        if not -(1 << 63) <= number < (1 << 63):
+            raise ValueError("long must fit 64 bits")
+        return struct.pack("<q", number).hex().upper()
+    if type_name in ("float", "double"):
+        number = _single_value_number(type_name, value)
+        packed = struct.pack("<f" if type_name == "float" else "<d", number)
+        # Compare with the original value: an integer literal rounded by float() must not pass.
+        if struct.unpack("<f" if type_name == "float" else "<d", packed)[0] != value:
+            raise ValueError(f"{type_name} value does not round-trip")
+        return packed.hex().upper()
+    if type_name == "date":
+        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise ValueError("date must use YYYY-MM-DD")
+        days = (date.fromisoformat(value) - date(1970, 1, 1)).days
+        if not -(1 << 31) <= days < (1 << 31):
+            raise ValueError("date must fit 32 bits")
+        return struct.pack("<i", days).hex().upper()
+    if type_name == "time":
+        if not isinstance(value, str) or not re.fullmatch(
+            r"\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?", value
+        ):
+            raise ValueError("time must use ISO local time")
+        clock = time.fromisoformat(value)
+        micros = ((clock.hour * 60 + clock.minute) * 60 + clock.second) * 1_000_000
+        return struct.pack("<q", micros + clock.microsecond).hex().upper()
+    if type_name in ("timestamp", "timestamptz", "timestamp_ns", "timestamptz_ns"):
+        if not isinstance(value, str):
+            raise ValueError("timestamp must be an ISO string")
+        match = TIMESTAMP.fullmatch(value)
+        if not match or bool(match[3]) != type_name.startswith("timestamptz"):
+            raise ValueError("timestamp zone must match source type")
+        if match[2] and len(match[2]) > (9 if type_name.endswith("_ns") else 6):
+            raise ValueError("timestamp exceeds source type precision")
+        # Nanosecond values are stored unrounded, so epoch_units' microsecond
+        # truncation rule does not apply; epoch_nanos is exact.
+        units = epoch_nanos(value) if type_name.endswith("_ns") else epoch_units(value)
+        if not -(1 << 63) <= units < (1 << 63):
+            raise ValueError(f"{type_name} value does not fit an 8-byte long")
+        return struct.pack("<q", units).hex().upper()
+    if type_name == "string":
+        if not isinstance(value, str):
+            raise ValueError("string must be a JSON string")
+        return value.encode("utf-8").hex().upper()
+    if type_name == "uuid":
+        if not isinstance(value, str) or not UUID_TEXT.fullmatch(value):
+            raise ValueError("uuid must be canonical lowercase text")
+        return uuid.UUID(value).bytes.hex().upper()
+    if type_name == "binary" or type_name.startswith("fixed["):
+        if not isinstance(value, str) or not re.fullmatch(r"(?:[0-9A-F]{2})*", value):
+            raise ValueError("binary must be uppercase hexadecimal bytes")
+        if type_name.startswith("fixed[") and len(value) != 2 * int(type_name[6:-1]):
+            raise ValueError("fixed value must match its declared byte length")
+        return bytes.fromhex(value).hex().upper()
+    if type_name.startswith("decimal("):
+        if not isinstance(value, str):
+            raise ValueError("decimal must be a scale-preserving string")
+        parse_decimal(type_name, value)
+        return decimal_bytes(value).hex().upper()
+    raise ValueError(f"unsupported single-value type: {type_name!r}")
+
+
+def _json_must_violation(type_name, parsed):
+    """Return a message when parsed JSON violates a must at this node or any typed child."""
+    if isinstance(type_name, dict):
+        family = type_name.get("type")
+        children = []
+        if family == "struct" and isinstance(parsed, dict) and isinstance(type_name.get("fields"), list):
+            types = {str(f.get("id")): f.get("type") for f in type_name["fields"] if isinstance(f, dict)}
+            children = [(types[key], value) for key, value in parsed.items() if key in types]
+        elif family == "list" and isinstance(parsed, list):
+            children = [(type_name.get("element"), value) for value in parsed]
+        elif family == "map" and isinstance(parsed, dict):
+            keys, values = parsed.get("keys"), parsed.get("values")
+            if isinstance(keys, list) and isinstance(values, list):
+                children = [(type_name.get("key"), key) for key in keys]
+                children += [(type_name.get("value"), value) for value in values]
+        for child_type, child in children:
+            violation = _json_must_violation(child_type, child)
+            if violation is not None:
+                return violation
+        return None
+    if type_name in ("timestamp", "timestamp_ns"):
+        if isinstance(parsed, str) and TIMESTAMP_ZONE.search(parsed):
+            return f"{type_name} must not include a zone offset"
+    if type_name in ("timestamptz", "timestamptz_ns"):
+        # Z is neither valid nor rejectable (README, left out on purpose), so only a
+        # missing offset or a non-UTC offset is a violation; null children are skipped.
+        if isinstance(parsed, str):
+            zone = TIMESTAMP_ZONE.search(parsed)
+            if zone is None or zone.group(1) not in ("Z", "+00:00"):
+                return f"{type_name} must include a zone offset and it must be '+00:00'"
+    if isinstance(type_name, str) and type_name.startswith("decimal("):
+        match = re.fullmatch(r"decimal\((\d+), (-?\d+)\)", type_name)
+        if match is None:
+            return None  # the schema reports a malformed type string
+        precision, scale = map(int, match.groups())
+        if scale < 0:
+            if not isinstance(parsed, str) or not SCIENTIFIC.fullmatch(parsed):
+                return "a negative-scale decimal must use scientific notation"
+            mantissa, exponent = parsed.split("E")
+            if int(exponent) != -scale:
+                return "the exponent must equal the negated scale"
+            if len(mantissa.lstrip("-")) > precision:
+                return f"decimal must fit precision {precision} and scale {scale}"
+    return None
+
+
+def _json_single_value(type_name, parsed):
+    """Map parsed JSON to the language-neutral decoded value for the type."""
+    if parsed is None:
+        raise ValueError("null is not part of the JSON single-value serialization")
+    if isinstance(type_name, dict):
+        family = type_name.get("type")
+        if family == "struct":
+            if not isinstance(parsed, dict):
+                raise ValueError("a struct must be a JSON object keyed by field ID")
+            fields = {str(field["id"]): field["type"] for field in type_name["fields"]}
+            if set(parsed) != set(fields):
+                raise ValueError("struct keys must be the field IDs")
+            return {
+                key: _json_single_value(fields[key], value)
+                for key, value in parsed.items()
+            }
+        if family == "list":
+            if not isinstance(parsed, list):
+                raise ValueError("a list must be a JSON array")
+            return [_json_single_value(type_name["element"], value) for value in parsed]
+        if family == "map":
+            if not isinstance(parsed, dict) or set(parsed) != {"keys", "values"}:
+                raise ValueError("a map must be a JSON object with keys and values arrays")
+            if not isinstance(parsed["keys"], list) or not isinstance(parsed["values"], list):
+                raise ValueError("map keys and values must be arrays")
+            if len(parsed["keys"]) != len(parsed["values"]):
+                raise ValueError("map keys and values must have equal lengths")
+            return {
+                "keys": [
+                    _json_single_value(type_name["key"], key) for key in parsed["keys"]
+                ],
+                "values": [
+                    _json_single_value(type_name["value"], value)
+                    for value in parsed["values"]
+                ],
+            }
+        raise ValueError(f"unsupported single-value type: {type_name!r}")
+    if type_name == "boolean":
+        if not isinstance(parsed, bool):
+            raise ValueError("boolean must be a JSON boolean")
+        return parsed
+    if type_name == "int":
+        if type(parsed) is not int:
+            raise ValueError("int must be a JSON integer")
+        if not -(1 << 31) <= parsed < (1 << 31):
+            raise ValueError("int must fit 32 bits")
+        return parsed
+    if type_name == "long":
+        if type(parsed) is not int:
+            raise ValueError("long must be a JSON integer")
+        if not -(1 << 63) <= parsed < (1 << 63):
+            raise ValueError("long must fit 64 bits")
+        return str(parsed)
+    if type_name == "float":
+        number = _single_value_number(type_name, parsed)
+        try:
+            # A float is binary32: round through it, so 1.00000001 reads as 1.0 and 1e39 is rejected.
+            return struct.unpack("<f", struct.pack("<f", number))[0]
+        except OverflowError as exc:
+            raise ValueError("float must fit binary32") from exc
+    if type_name == "double":
+        return _single_value_number(type_name, parsed)
+    if type_name == "uuid":
+        if not isinstance(parsed, str) or not UUID_TEXT.fullmatch(parsed):
+            raise ValueError("uuid must be canonical lowercase text")
+        return parsed
+    if type_name == "binary" or type_name.startswith("fixed["):
+        if not isinstance(parsed, str) or not re.fullmatch(r"(?:[0-9a-f]{2})*", parsed):
+            raise ValueError("binary must be a hexadecimal string")
+        if type_name.startswith("fixed[") and len(parsed) != 2 * int(type_name[6:-1]):
+            raise ValueError("fixed value must match its declared byte length")
+        return parsed.upper()
+    if type_name.startswith("decimal("):
+        if not isinstance(parsed, str):
+            raise ValueError("decimal must be a JSON string")
+        match = re.fullmatch(r"decimal\(\d+, (-?\d+)\)", type_name)
+        if match is None:
+            raise ValueError(f"unsupported decimal type: {type_name!r}")
+        if int(match.group(1)) >= 0:
+            parse_decimal(type_name, parsed)
+        return parsed
+    if type_name in (
+        "date",
+        "time",
+        "timestamp",
+        "timestamptz",
+        "timestamp_ns",
+        "timestamptz_ns",
+        "string",
+    ):
+        if not isinstance(parsed, str):
+            raise ValueError(f"{type_name} must be a JSON string")
+        if type_name == "string":
+            return parsed
+        if type_name in ("timestamptz", "timestamptz_ns"):
+            if parsed.endswith("Z"):
+                raise ValueError(f"{type_name} with a Z suffix is not settled; use +00:00")
+            if parsed.endswith("+00:00"):
+                # Decoded zoned timestamps use Z in both directories; the JSON offset is +00:00.
+                parsed = parsed[: -len("+00:00")] + "Z"
+        # The binary parser's calendar, time-of-day, zone and precision checks apply to JSON text too.
+        single_value_bytes(type_name, parsed)
+        return parsed
+    raise ValueError(f"unsupported single-value type: {type_name!r}")
+
+
+def _same_map(type_name, left, right):
+    """Maps are equal when their (key, value) entries match as a multiset, so order is not significant."""
+    def entries(value):
+        if not isinstance(value, dict) or set(value) != {"keys", "values"}:
+            return None
+        keys, values = value["keys"], value["values"]
+        if not isinstance(keys, list) or not isinstance(values, list) or len(keys) != len(values):
+            return None
+        return list(zip(keys, values))
+
+    left_entries, right_entries = entries(left), entries(right)
+    if left_entries is None or right_entries is None or len(left_entries) != len(right_entries):
+        return False
+    for key, value in left_entries:
+        for index, (other_key, other_value) in enumerate(right_entries):
+            if _same_decoded(key, other_key, type_name["key"]) and _same_decoded(
+                value, other_value, type_name["value"]
+            ):
+                del right_entries[index]
+                break
+        else:
+            return False
+    return True
+
+
+def _same_decoded(left, right, type_name=None):
+    """Recursive equality that keeps booleans apart from numbers, so True never matches 1."""
+    family = type_name.get("type") if isinstance(type_name, dict) else None
+    if family == "map":
+        return _same_map(type_name, left, right)
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left == right
+    if isinstance(left, dict) or isinstance(right, dict):
+        if not (isinstance(left, dict) and isinstance(right, dict) and left.keys() == right.keys()):
+            return False
+        field_types = {}
+        if family == "struct":
+            field_types = {str(field["id"]): field["type"] for field in type_name["fields"]}
+        return all(_same_decoded(left[key], right[key], field_types.get(key)) for key in left)
+    if isinstance(left, list) or isinstance(right, list):
+        element_type = type_name.get("element") if family == "list" else None
+        return (
+            isinstance(left, list)
+            and isinstance(right, list)
+            and len(left) == len(right)
+            and all(_same_decoded(a, b, element_type) for a, b in zip(left, right))
+        )
+    return left == right
+
+
+def _single_value_errors(path, doc, check_values=True):
+    errors = []
+    cases = doc.get("cases") if isinstance(doc, dict) else None
+    if not isinstance(cases, list):
+        return errors
+
+    binary_dir = os.path.basename(os.path.dirname(path)) == "binary"
+    for index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            continue
+        label = f"{path}: cases/{index}"
+        input_value = case.get("input")
+        if not isinstance(input_value, dict):
+            continue
+        type_name = input_value.get("type")
+        valid = case.get("valid")
+
+        if binary_dir:
+            if valid is not True:
+                errors.append(f"{label}: binary cases must assert a valid serialization")
+                continue
+            bytes_hex = input_value.get("bytes")
+            if not isinstance(bytes_hex, str):
+                errors.append(f"{label}: input/bytes: a binary case must assert input.bytes")
+                continue
+            if isinstance(type_name, str) and re.fullmatch(r"decimal\(\d+, -\d+\)", type_name):
+                errors.append(
+                    f"{label}: input/type: binary decimal with a negative scale is unsupported"
+                )
+                continue
+            decoded = case.get("decoded")
+            if not isinstance(decoded, dict) or "value" not in decoded:
+                continue
+            value = decoded["value"]
+            if type_name == "boolean":
+                if not isinstance(value, bool):
+                    errors.append(f"{label}: decoded/value: boolean must be a JSON boolean")
+                    continue
+                # bytes.fromhex skips whitespace, so the hex shape is checked here.
+                if not re.fullmatch(r"(?:[0-9A-F]{2})*", bytes_hex):
+                    errors.append(
+                        f"{label}: input/bytes: boolean bytes must be uppercase hexadecimal"
+                    )
+                    continue
+                raw = bytes.fromhex(bytes_hex)
+                if len(raw) != 1:
+                    errors.append(f"{label}: input/bytes: boolean must be exactly one byte")
+                    continue
+                if (raw[0] != 0) != value:
+                    errors.append(
+                        f"{label}: input/bytes: 0x00 decodes to false and a non-zero "
+                        "byte to true"
+                    )
+                continue
+            if check_values:
+                try:
+                    expected = single_value_bytes(type_name, value)
+                except (
+                    TypeError,
+                    ValueError,
+                    OverflowError,
+                    UnicodeError,
+                    struct.error,
+                ) as exc:
+                    errors.append(f"{label}: decoded/value: {exc}")
+                    continue
+                if expected != bytes_hex:
+                    errors.append(
+                        f"{label}: input/bytes: expected {json.dumps(expected)}, "
+                        f"found {json.dumps(bytes_hex)}"
+                    )
+            continue
+
+        text = input_value.get("json")
+        if not isinstance(text, str):
+            errors.append(f"{label}: input/json: a json case must assert input.json")
+            continue
+        try:
+            parsed = json.loads(text)
+        except ValueError as exc:
+            errors.append(f"{label}: input/json: {exc}")
+            continue
+        violation = _json_must_violation(type_name, parsed)
+        if valid is False:
+            if violation is None:
+                errors.append(
+                    f"{label}: rejection is not required by a must clause of the JSON table"
+                )
+            continue
+        if violation is not None:
+            errors.append(f"{label}: input/json: {violation}")
+        decoded = case.get("decoded")
+        if not isinstance(decoded, dict) or "value" not in decoded or not check_values:
+            continue
+        try:
+            expected = _json_single_value(type_name, parsed)
+        except (
+            TypeError,
+            ValueError,
+            OverflowError,
+            UnicodeError,
+            struct.error,
+        ) as exc:
+            errors.append(f"{label}: decoded/value: {exc}")
+            continue
+        if not _same_decoded(expected, decoded["value"], type_name):
+            errors.append(
+                f"{label}: decoded/value: expected {json.dumps(expected)}, "
+                f"found {json.dumps(decoded['value'])}"
+            )
+    return errors
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     base_validator = jsonschema.Draft202012Validator(_load_schema("cases.base.schema.json"))
     types_validator = jsonschema.Draft202012Validator(_load_schema("cases.types.schema.json"))
     partition_transforms_validator = jsonschema.Draft202012Validator(
         _load_schema("cases.partition-transforms.schema.json")
+    )
+    single_value_validator = jsonschema.Draft202012Validator(
+        _load_schema("cases.single-value-serialization.schema.json")
     )
 
     files = sorted(glob.glob(f"{root}/table-spec/**/cases.json", recursive=True))
@@ -537,6 +953,8 @@ def main():
             validators.append(types_validator)
         if _is_partition_transforms_surface(path):
             validators.append(partition_transforms_validator)
+        if _is_single_value_surface(path):
+            validators.append(single_value_validator)
         for validator in validators:
             for err in sorted(validator.iter_errors(doc), key=str):
                 where = "/".join(str(p) for p in err.absolute_path) or "(root)"
@@ -545,6 +963,12 @@ def main():
         if _is_partition_transforms_surface(path):
             errors.extend(
                 _partition_transform_errors(
+                    path, doc, check_values=len(errors) == file_error_count
+                )
+            )
+        if _is_single_value_surface(path):
+            errors.extend(
+                _single_value_errors(
                     path, doc, check_values=len(errors) == file_error_count
                 )
             )
