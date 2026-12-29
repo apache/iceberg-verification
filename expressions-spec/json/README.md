@@ -55,8 +55,10 @@ Left out, because the spec does not settle them yet:
 - A reference carrying both `id` and `name`.
 - A function reference with `"catalog": null` written out, and an empty-string
   function name.
-- The deprecated `bucket[N]` and `truncate[W]` transforms, because the spec
-  does not say how `N` or `W` becomes a function argument.
+- The deprecated `bucket[N]` and `truncate[W]` transforms. Appendix A makes
+  `N` or `W` the first, `int` argument, but the spec does not say whether that
+  argument decodes with `"data-type": "int"` or `null`, or how a reader splits
+  `bucket[16]` into the function name and the argument.
 
 ## Inputs
 
@@ -146,9 +148,11 @@ Otherwise the read is expected to succeed. The resulting expression is turned
 into the normal form above, with each value read through the implementation's
 public accessors, and compared against `decoded`.
 
-The comparison is exact. Object keys are compared as sets, and every array is
-compared in order, because argument and value order is part of the
-expression. A JSON number and a JSON string are different values.
+The comparison is exact, with one exception: a `null` `data-type` in
+`decoded` matches whatever type the reader gave the literal. Object keys are
+compared as sets, and every array is compared in order, because argument and
+value order is part of the expression. A JSON number and a JSON string are
+different values.
 
 Every difference in a case is reported, not only the first. A report names the
 subdirectory, the case and the path, reading like
@@ -158,8 +162,8 @@ subdirectory, the case and the path, reading like
 
 `data-type` is `null` for a literal whose input declared no type. This departs
 from the repository rule that `null` is a decoded value: here it records that
-no type was declared, and the type a reader infers is not compared, because the
-spec does not say what it is.
+no type was declared. It matches any type, as the Procedure says, because the
+spec does not say which type a reader should infer.
 
 Literal values are written as the input gives them. The cases use only `int`,
 `string` and `date` values, so no 64-bit or binary value appears.

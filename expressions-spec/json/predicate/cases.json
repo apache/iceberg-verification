@@ -49,12 +49,12 @@
       "input": {
         "type": "or",
         "left": { "type": "is-null", "child": { "type": "reference", "name": "a" } },
-        "right": false
+        "right": { "type": "not-null", "child": { "type": "reference", "name": "b" } }
       },
       "decoded": {
         "type": "or",
         "left": { "type": "is-null", "child": { "type": "reference", "id": null, "name": "a" } },
-        "right": false
+        "right": { "type": "not-null", "child": { "type": "reference", "id": null, "name": "b" } }
       },
       "clause": "BINARY_OP: \"and\" | \"or\"",
       "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
@@ -297,6 +297,27 @@
       "input": { "type": "eq", "left": { "type": "reference", "name": "a" }, "right": null },
       "clause": "Value expressions that are the direct child of a comparison must not be either a null or NaN constant.",
       "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#comparisons"
+    },
+    {
+      "id": "set-null-constant",
+      "valid": false,
+      "input": { "type": "in", "child": { "type": "reference", "name": "a" }, "values": [1, null] },
+      "clause": "Constants must all have the same type and must be non-null and non-NaN.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#tests"
+    },
+    {
+      "id": "starts-with-null-constant",
+      "valid": false,
+      "input": { "type": "starts-with", "left": { "type": "reference", "name": "a" }, "right": null },
+      "clause": "Constants must all have the same type and must be non-null and non-NaN.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#tests"
+    },
+    {
+      "id": "literal-as-predicate",
+      "valid": false,
+      "input": { "type": "literal", "value": true },
+      "clause": "Value expressions are not valid predicates, even when the expression is expected to return a boolean value.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates"
     }
   ]
 }
