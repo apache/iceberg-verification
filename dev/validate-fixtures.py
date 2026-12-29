@@ -512,6 +512,7 @@ def _read_restrictions_errors(path, doc, action_directory):
     errors = []
     for index, case in enumerate(doc["cases"]):
         case_input = case["input"]
+        # The schema requires exactly one projection. If it allows more, check each one.
         projection = case_input["read-restrictions"]["required-column-projections"][0]
         field = case_input["field"]
         action = projection["action"]
