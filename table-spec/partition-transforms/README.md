@@ -146,12 +146,14 @@ run.
 
 The Partition Transforms table, Bucket Transform Details, Truncate Transform
 Details, and Appendix B of `format/spec.md` define the expected values. The
-bucket cases use Appendix B's reference hashes and its encoding rules for
-additional boundary values. For `decimal(9, 2)`, the unscaled values `-128`,
-`-129`, and `128` encode as `80`, `FF7F`, and `0080` in hex, respectively.
-Each hash is converted to `bucket[100]` using the specified sign-bit rule.
-Apache Iceberg Java and PyIceberg provide independent cross-checks of the
-expected values.
+bucket cases use Appendix B's reference hashes and encoding rules. Each hash
+is converted to `bucket[100]` using the specified sign-bit rule. Apache Iceberg
+Java and PyIceberg provide independent cross-checks of the expected values.
+
+For `decimal(9, 2)`, the unscaled values of `-1.28` and `1.27` fit in one
+signed byte (`80` and `7F` in hex). The adjacent values `-1.29` and `1.28`
+require two bytes (`FF7F` and `0080`). Zero uses one byte (`00`) to include
+the sign bit.
 
 Run `make validate` to recompute every `bucket`, `truncate`, `year`, `month`,
 `day`, and `hour` value from its input. Bucket values come from Appendix B's
