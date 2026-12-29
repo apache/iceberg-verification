@@ -513,11 +513,18 @@ def _read_restrictions_errors(path, doc, action_directory):
     for index, case in enumerate(doc["cases"]):
         case_input = case["input"]
         projection = case_input["read-restrictions"]["required-column-projections"][0]
-        location = f"{path}: cases/{index}/input/read-restrictions/required-column-projections/0"
-        if projection["field-id"] != case_input["field"]["id"]:
+        field = case_input["field"]
+        action = projection["action"]
+        case_location = f"{path}: cases/{index}"
+        location = f"{case_location}/input/read-restrictions/required-column-projections/0"
+        if projection["field-id"] != field["id"]:
             errors.append(f"{location}/field-id: must match input.field.id")
-        if projection["action"] != action_directory:
+        if action != action_directory:
             errors.append(f"{location}/action: must match action directory '{action_directory}'")
+        if action == "replace-with-null" and field["required"] and case["valid"]:
+            errors.append(
+                f"{case_location}/valid: must be false for replace-with-null on a required field"
+            )
     return errors
 
 

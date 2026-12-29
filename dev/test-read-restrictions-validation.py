@@ -67,6 +67,16 @@ class TestReadRestrictionsValidation(unittest.TestCase):
         self.projection["action"] = "show-first-4"
         self.assert_rejected({MASK: self.mask}, "/0/action: must match action directory 'mask-alphanum'")
 
+    def test_required_replace_with_null_marked_valid(self):
+        replace = json.loads((ROOT / REPLACE).read_text(encoding="utf-8"))
+        case = next(case for case in replace["cases"] if case["id"] == "replace-with-null-required-field")
+        case["valid"] = True
+        case["decoded"] = {"type": "string", "value": None}
+        self.assert_rejected(
+            {REPLACE: replace},
+            "/valid: must be false for replace-with-null on a required field",
+        )
+
     def test_duplicate_id_across_actions(self):
         replace = json.loads((ROOT / REPLACE).read_text(encoding="utf-8"))
         duplicate_id = self.mask["cases"][0]["id"]
