@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Exercise the validator CLI with malformed copies of ReadRestrictions fixtures."""
+"""Exercise the validator CLI with copies of ReadRestrictions fixtures."""
 
 import json
 import subprocess
@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PROJECTIONS = Path("rest-spec/read-restrictions/required-column-projections")
 MASK = PROJECTIONS / "mask-alphanum" / "cases.json"
 REPLACE = PROJECTIONS / "replace-with-null" / "cases.json"
+PRIMITIVE_TYPES = Path("table-spec/types/primitive/cases.json")
 
 
 class TestReadRestrictionsValidation(unittest.TestCase):
@@ -36,17 +37,20 @@ class TestReadRestrictionsValidation(unittest.TestCase):
         self.case_input = self.mask["cases"][0]["input"]
         self.projection = self.case_input["read-restrictions"]["required-column-projections"][0]
 
-    def assert_rejected(self, fixtures, diagnostic):
+    def run_validator(self, fixtures):
         with tempfile.TemporaryDirectory() as root:
             for relative_path, fixture in fixtures.items():
                 path = Path(root) / relative_path
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(json.dumps(fixture), encoding="utf-8")
-            result = subprocess.run(
+            return subprocess.run(
                 [sys.executable, str(ROOT / "dev/validate-fixtures.py"), root],
                 capture_output=True,
                 text=True,
             )
+
+    def assert_rejected(self, fixtures, diagnostic):
+        result = self.run_validator(fixtures)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("FAILED: ", result.stderr)
         self.assertIn(diagnostic, result.stderr)
@@ -85,6 +89,16 @@ class TestReadRestrictionsValidation(unittest.TestCase):
             {MASK: self.mask, REPLACE: replace},
             f"duplicate id '{duplicate_id}' in surface 'rest-spec/read-restrictions'",
         )
+
+    def test_same_id_in_different_surfaces(self):
+        mask_case = self.mask["cases"][0]
+        type_case = json.loads((ROOT / PRIMITIVE_TYPES).read_text(encoding="utf-8"))["cases"][0]
+        type_case["id"] = mask_case["id"]
+        result = self.run_validator(
+            {MASK: {"cases": [mask_case]}, PRIMITIVE_TYPES: {"cases": [type_case]}}
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("OK: 2 cases across 2 file(s)", result.stdout)
 
 
 if __name__ == "__main__":
