@@ -58,6 +58,17 @@ Engine query results, live catalog protocol behavior, and physical encoding
 choices such as compression codec and file format writer version are examples
 of behavior left open to implementations.
 
+## Where changes are decided
+
+Interpretation of the spec is settled on
+[dev@iceberg.apache.org](https://lists.apache.org/list.html?dev@iceberg.apache.org).
+
+A change to this repository's rules, or to what it covers, is proposed in a
+Policy issue and made in a `Policy:` pull request, as long as the fixtures it
+leads to assert only behavior and values that the ratified Iceberg spec defines.
+A proposal beyond that, such as fixtures for a spec version that has not been
+ratified, is discussed on dev@ first.
+
 ## Choosing a test surface
 
 Given the above goal, it is important that contributors think deeply about what
