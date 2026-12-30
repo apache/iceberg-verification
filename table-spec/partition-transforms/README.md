@@ -79,7 +79,7 @@ Each `cases.json` holds a `cases` array. A case has this shape:
     "values": [null, 79]
   },
   "clause": "Bucket Transform Details and Appendix B: int hash reference vector",
-  "spec_ref": "format/spec.md#appendix-b-32-bit-hash-requirements"
+  "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-b-32-bit-hash-requirements"
 }
 ```
 
@@ -93,7 +93,7 @@ Each `cases.json` holds a `cases` array. A case has this shape:
 | `decoded.result_types` | all result types the specification permits |
 | `decoded.values` | expected logical results corresponding by index to `input.values` |
 | `clause` | the specification rule or example the case pins |
-| `spec_ref` | anchor into `format/spec.md` |
+| `spec_ref` | link to the clause in `format/spec.md` at an apache/iceberg commit |
 
 The result type list normally has one item. The `void` transform permits either
 the source type or `int`, so those cases list both choices (deduplicated when

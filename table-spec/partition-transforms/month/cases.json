@@ -19,7 +19,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -12, -13, 0, 361, 362, 575] },
       "clause": "Partition Transforms: extract a date month, as months from 1970-01-01",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "month-timestamp",
@@ -40,7 +40,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -12, -13, 0, 361, 362, 575] },
       "clause": "Partition Transforms: extract a timestamp month, as months from 1970-01-01",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "month-timestamptz",
@@ -63,7 +63,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -12, -13, 0, 361, 362, 575, 575, 575] },
       "clause": "Partition Transforms: timestamp-with-zone month uses the instant across offset-equivalent values and date boundaries",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "month-timestamp-ns",
@@ -84,7 +84,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -12, -13, 0, 361, 362, 575] },
       "clause": "Partition Transforms: extract a nanosecond timestamp month, as months from 1970-01-01",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "month-timestamptz-ns",
@@ -107,7 +107,7 @@
       },
       "decoded": { "result_types": ["int"], "values": [null, -1, -12, -13, 0, 361, 362, 575, 575, 575] },
       "clause": "Partition Transforms: zoned nanosecond timestamp month uses the instant across offsets",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     }
   ]
 }
