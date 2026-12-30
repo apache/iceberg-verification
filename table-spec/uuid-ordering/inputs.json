@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "id": "first-byte-00-vs-ff",
+      "input": { "a": "00000000-0000-0000-0000-000000000001", "b": "ff000000-0000-0000-0000-000000000000" },
+      "clause": "16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/a51e57f996cf1d8a22562fc60288cbb4da942fbd/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "first-byte-80-vs-7f",
+      "input": { "a": "80000000-0000-0000-0000-000000000000", "b": "7fffffff-ffff-ffff-ffff-ffffffffffff" },
+      "clause": "16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/a51e57f996cf1d8a22562fc60288cbb4da942fbd/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "byte-8-7f-vs-80",
+      "input": { "a": "00000000-0000-0000-7fff-ffffffffffff", "b": "00000000-0000-0000-8000-000000000000" },
+      "clause": "16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/a51e57f996cf1d8a22562fc60288cbb4da942fbd/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "nil-vs-max",
+      "input": { "a": "00000000-0000-0000-0000-000000000000", "b": "ffffffff-ffff-ffff-ffff-ffffffffffff" },
+      "clause": "16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/a51e57f996cf1d8a22562fc60288cbb4da942fbd/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "value-vs-itself",
+      "input": { "a": "f79c3e09-677c-4bbd-a479-3f349cb785e7", "b": "f79c3e09-677c-4bbd-a479-3f349cb785e7" },
+      "clause": "16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/a51e57f996cf1d8a22562fc60288cbb4da942fbd/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "last-byte-only",
+      "input": { "a": "f79c3e09-677c-4bbd-a479-3f349cb7857f", "b": "f79c3e09-677c-4bbd-a479-3f349cb78580" },
+      "clause": "16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/a51e57f996cf1d8a22562fc60288cbb4da942fbd/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "bounds-straddle-80",
+      "input": {
+        "values": [
+          "ffffffff-ffff-ffff-ffff-ffffffffffff",
+          "7fffffff-ffff-ffff-ffff-ffffffffffff",
+          "00000000-0000-0000-0000-000000000001",
+          "80000000-0000-0000-0000-000000000000"
+        ]
+      },
+      "clause": "16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/a51e57f996cf1d8a22562fc60288cbb4da942fbd/format/spec.md#binary-single-value-serialization"
+    }
+  ]
+}
