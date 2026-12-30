@@ -36,6 +36,7 @@ import jsonschema
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_DIR = os.path.join(HERE, "schema")
+SPEC_TREES = ("table-spec", "gcm-stream-spec")
 
 
 def _load_schema(name):
@@ -50,6 +51,16 @@ def _rel(path):
 def _is_types_surface(path):
     p = _rel(path)
     return "/table-spec/types/" in p or p.startswith("table-spec/types/")
+
+
+def _is_gcm_decryption_surface(path):
+    p = _rel(path)
+    return "/gcm-stream-spec/decryption/" in p or p.startswith("gcm-stream-spec/decryption/")
+
+
+def _is_gcm_encryption_surface(path):
+    p = _rel(path)
+    return "/gcm-stream-spec/encryption/" in p or p.startswith("gcm-stream-spec/encryption/")
 
 
 def _is_partition_transforms_surface(path):
@@ -507,6 +518,67 @@ def _computed_value_errors(path, doc):
     return errors
 
 
+GCM_MAGIC = b"AGS1"
+GCM_BLOCK_OVERHEAD = 12 + 16
+
+
+def _gcm_encrypted_length(plain_length, block_length):
+    blocks = -(-plain_length // block_length)
+    return 8 + plain_length + blocks * GCM_BLOCK_OVERHEAD, blocks
+
+
+def _gcm_errors(path, doc, encryption):
+    errors = []
+    cases = doc.get("cases") if isinstance(doc, dict) else None
+    if not isinstance(cases, list):
+        return errors
+    directory = os.path.basename(os.path.dirname(path))
+    match = re.fullmatch(r"aes-(128|192|256)", directory)
+    if not match:
+        return [f"{path}: directory must be aes-128, aes-192 or aes-256, found '{directory}'"]
+    key_bytes = int(match.group(1)) // 8
+    for i, case in enumerate(cases):
+        where = f"{path}[{i}] ({case.get('id')})"
+        case_input = case["input"]
+        if len(case_input["key"]) != 2 * key_bytes:
+            errors.append(f"{where}: input/key must be {key_bytes} bytes in {directory}")
+        if encryption:
+            block_length = int(case_input["block_length"])
+            expected_length, expected_blocks = _gcm_encrypted_length(
+                int(case_input["plaintext"]["length"]), block_length
+            )
+            expected = {
+                "header": (GCM_MAGIC + struct.pack("<I", block_length)).hex().upper(),
+                "file_length": str(expected_length),
+                "block_count": expected_blocks,
+            }
+            for field, value in expected.items():
+                if case["decoded"][field] != value:
+                    errors.append(f"{where}: decoded/{field}: expected {json.dumps(value)}, found {json.dumps(case['decoded'][field])}")
+            continue
+        file_path = os.path.join(os.path.dirname(path), case_input["file"])
+        if not os.path.isfile(file_path):
+            errors.append(f"{where}: input/file '{case_input['file']}' does not exist")
+            continue
+        if not case["valid"]:
+            continue
+        with open(file_path, "rb") as fh:
+            header = fh.read(8)
+        actual_length = os.path.getsize(file_path)
+        if len(header) < 8 or header[:4] != GCM_MAGIC:
+            errors.append(f"{where}: a valid case's file must start with the AGS1 header")
+            continue
+        block_length = struct.unpack("<I", header[4:])[0]
+        if block_length == 0:
+            errors.append(f"{where}: a valid case's file must declare a positive BlockLength")
+            continue
+        expected_length, _ = _gcm_encrypted_length(int(case["decoded"]["length"]), block_length)
+        for field, value in (("input/file_length", case_input["file_length"]), ("file size", str(actual_length))):
+            if value != str(expected_length):
+                errors.append(f"{where}: {field}: expected \"{expected_length}\" for the plaintext length, found \"{value}\"")
+    return errors
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     base_validator = jsonschema.Draft202012Validator(_load_schema("cases.base.schema.json"))
@@ -514,8 +586,18 @@ def main():
     partition_transforms_validator = jsonschema.Draft202012Validator(
         _load_schema("cases.partition-transforms.schema.json")
     )
+    gcm_decryption_validator = jsonschema.Draft202012Validator(
+        _load_schema("cases.gcm-stream-decryption.schema.json")
+    )
+    gcm_encryption_validator = jsonschema.Draft202012Validator(
+        _load_schema("cases.gcm-stream-encryption.schema.json")
+    )
 
-    files = sorted(glob.glob(f"{root}/table-spec/**/cases.json", recursive=True))
+    files = sorted(
+        path
+        for tree in SPEC_TREES
+        for path in glob.glob(f"{root}/{tree}/**/cases.json", recursive=True)
+    )
     if not files:
         print("no cases.json files found", file=sys.stderr)
         return 1
@@ -537,6 +619,10 @@ def main():
             validators.append(types_validator)
         if _is_partition_transforms_surface(path):
             validators.append(partition_transforms_validator)
+        if _is_gcm_decryption_surface(path):
+            validators.append(gcm_decryption_validator)
+        if _is_gcm_encryption_surface(path):
+            validators.append(gcm_encryption_validator)
         for validator in validators:
             for err in sorted(validator.iter_errors(doc), key=str):
                 where = "/".join(str(p) for p in err.absolute_path) or "(root)"
@@ -548,13 +634,17 @@ def main():
                     path, doc, check_values=len(errors) == file_error_count
                 )
             )
+        gcm_surface = _is_gcm_decryption_surface(path) or _is_gcm_encryption_surface(path)
+        if gcm_surface and len(errors) == file_error_count:
+            errors.extend(_gcm_errors(path, doc, encryption=_is_gcm_encryption_surface(path)))
 
         cases = doc.get("cases") if isinstance(doc, dict) else None
         if isinstance(cases, list):
-            # ids are unique per surface (the top-level dir under table-spec), so a
+            # ids are unique per surface (the top-level dir under a spec tree), so a
             # future surface may reuse names like int/string/timestamp.
             parts = _rel(os.path.relpath(path, root)).split("/")
-            surface = parts[parts.index("table-spec") + 1] if "table-spec" in parts and parts.index("table-spec") + 1 < len(parts) else parts[0]
+            tree = next((t for t in SPEC_TREES if t in parts[:-1]), None)
+            surface = "/".join(parts[parts.index(tree) : parts.index(tree) + 2]) if tree and parts.index(tree) + 2 < len(parts) else parts[0]
             for i, case in enumerate(cases):
                 if isinstance(case, dict) and isinstance(case.get("id"), str) and case["id"]:
                     cid = case["id"]

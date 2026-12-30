@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iceberg.apache.org/verification/cases.gcm-stream-encryption.schema.json",
+  "title": "Conformance cases (gcm-stream-spec/encryption surface extension)",
+  "description": "Extra structural constraints for gcm-stream-spec/encryption. Applied on top of cases.base.schema.json by dev/validate-fixtures.py.",
+  "type": "object",
+  "required": ["cases"],
+  "additionalProperties": false,
+  "properties": {
+    "cases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "required": ["id", "valid", "input", "decoded", "clause", "spec_ref"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "valid": { "const": true },
+        "input": { "$ref": "#/$defs/input" },
+        "decoded": { "$ref": "#/$defs/decoded" },
+        "clause": { "type": "string", "minLength": 1 },
+        "spec_ref": { "type": "string", "pattern": "^https://github\\.com/apache/iceberg/blob/[0-9a-f]{40}/format/gcm-stream-spec\\.md#[a-z0-9-]+$" }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["key", "aad_prefix", "block_length", "plaintext"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^([0-9A-F]{32}|[0-9A-F]{48}|[0-9A-F]{64})$" },
+        "aad_prefix": { "$ref": "#/$defs/hex" },
+        "block_length": { "$ref": "#/$defs/positive" },
+        "plaintext": {
+          "type": "object",
+          "required": ["length", "repeat"],
+          "additionalProperties": false,
+          "properties": {
+            "length": { "$ref": "#/$defs/positive" },
+            "repeat": { "allOf": [{ "$ref": "#/$defs/hex" }, { "minLength": 2 }] }
+          }
+        }
+      }
+    },
+    "decoded": {
+      "type": "object",
+      "required": ["header", "file_length", "block_count"],
+      "additionalProperties": false,
+      "properties": {
+        "header": { "type": "string", "pattern": "^41475331[0-9A-F]{8}$" },
+        "file_length": { "$ref": "#/$defs/positive" },
+        "block_count": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "hex": { "type": "string", "pattern": "^([0-9A-F]{2})*$" },
+    "positive": { "type": "string", "pattern": "^[1-9][0-9]*$" }
+  }
+}
