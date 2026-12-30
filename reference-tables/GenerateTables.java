@@ -633,10 +633,14 @@ public class GenerateTables {
       case "int32":
         return Variants.of(integer(tag, value, Integer.MIN_VALUE, Integer.MAX_VALUE));
       case "int64":
-        check(value.isTextual(), tag, value);
-        return Variants.of(Long.parseLong(value.textValue()));
+        return Variants.of(Long.parseLong(text(tag, value, "0|-?[1-9]\\d*")));
       case "float":
-        check(value.isNumber() && (double) value.floatValue() == value.doubleValue(), tag, value);
+        check(
+            value.isNumber()
+                && Float.isFinite(value.floatValue())
+                && (double) value.floatValue() == value.doubleValue(),
+            tag,
+            value);
         return Variants.of(value.floatValue());
       case "double":
         check(value.isNumber() && Double.isFinite(value.doubleValue()), tag, value);

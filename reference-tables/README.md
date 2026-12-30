@@ -308,7 +308,7 @@ Every variant node is a JSON object with a single key that names its type. The
 encoding's timestamp without time zone and `timestamptz` its timestamp with time
 zone, the reverse of the encoding's own "timestamp" for type ID 12. The other
 keys are the encoding's names. The table maps each key to the
-[variant encoding](https://github.com/apache/parquet-format/blob/master/VariantEncoding.md#encoding-types)
+[variant encoding](https://github.com/apache/parquet-format/blob/c71c5eff3c6c9a1ce9352b83693bc589cf299b74/VariantEncoding.md#encoding-types)
 basic type and primitive type ID it stands for:
 
 | Key | Encoding | Value |
@@ -322,7 +322,7 @@ basic type and primitive type ID it stands for:
 | `date` | primitive 11 | ISO-8601 date |
 | `timestamptz` | primitive 12 | ISO-8601 with offset `+00:00` and six fractional digits |
 | `timestamp` | primitive 13 | ISO-8601 without offset and with six fractional digits |
-| `float` | primitive 14 | JSON number |
+| `float` | primitive 14 | JSON number exactly representable as a 32-bit float |
 | `binary` | primitive 15 | uppercase hexadecimal, following `CONTRIBUTING.md` |
 | `string` | basic type 1 (short string) or primitive 16 | JSON string |
 | `time` | primitive 17 | ISO-8601 time with six fractional digits |
@@ -358,7 +358,7 @@ Every difference is reported, naming the table, the snapshot, and the row.
 
 A variant value is compared node by node, each node as the value its key decodes
 to. Where the encoding places several types in one
-[equivalence class](https://github.com/apache/parquet-format/blob/master/VariantEncoding.md#encoding-types),
+[equivalence class](https://github.com/apache/parquet-format/blob/c71c5eff3c6c9a1ce9352b83693bc589cf299b74/VariantEncoding.md#encoding-types),
 their nodes are compared by value:
 
 - `int8` to `int64` and the three decimals are compared as numbers, so `int32` 7,

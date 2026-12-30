@@ -44,10 +44,12 @@ values, and calls an object an unordered collection, so `expected/scan.json`
 lists each object's fields sorted by name only as a convention; see
 [Comparing variant values](../../README.md#comparing-variant-values).
 
+The same object holds a negative decimal, and a date and a timestamp before
+1970, which a reader must sign-extend correctly.
+
 The table leaves out strings of 64 bytes or more, objects and arrays with more
-than 255 elements, offsets and field IDs wider than one byte, negative decimals,
-and dates and timestamps before 1970. They need more or larger values, and are
-left to a later table.
+than 255 elements, and offsets and field IDs wider than one byte. They need more
+or larger values, and are left to a later table.
 
 The data file is unshredded: the column is a Parquet group of `metadata` and
 `value`, with no `typed_value`. Shredding is a writer's choice of physical
@@ -141,7 +143,10 @@ encoding, and reading a shredded file needs its own table.
               "tstz_ns": {"timestamptz_ns": "2024-02-29T12:30:45.123456789+00:00"},
               "ts_ns": {"timestamp_ns": "2024-02-29T12:30:45.123456789"},
               "bin": {"binary": "DEADBEEF"},
-              "uuid": {"uuid": "f79c3e09-677c-4bbd-a479-3f349cb785e7"}
+              "uuid": {"uuid": "f79c3e09-677c-4bbd-a479-3f349cb785e7"},
+              "date_1969": {"date": "1969-07-20"},
+              "dec4_neg": {"decimal4": "-12.34"},
+              "ts_1969": {"timestamp": "1969-07-20T20:17:40.000001"}
             }
           }
         }
