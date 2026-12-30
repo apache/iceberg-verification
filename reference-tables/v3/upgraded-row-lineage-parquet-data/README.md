@@ -67,8 +67,9 @@ proposed that it does not, was closed without merging. No expected value here
 depends on that: the `DELETED` entry for `d` is the last one in its manifest.
 
 A `DELETED` entry ahead of live entries, deletion vectors and v2 position
-deletes in an upgraded table, manifests that already carry `first_row_id` values, and branches that assign different ranges
-to the same data file are left to other tables.
+deletes in an upgraded table, manifests that already carry `first_row_id`
+values, and branches that assign different ranges to the same data file are
+left to other tables.
 
 ## Input
 

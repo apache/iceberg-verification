@@ -181,8 +181,7 @@ public class GenerateTables {
       if (commit.has("upgrade-format-version")) {
         table
             .updateProperties()
-            .set(
-                TableProperties.FORMAT_VERSION, commit.get("upgrade-format-version").asText())
+            .set(TableProperties.FORMAT_VERSION, commit.get("upgrade-format-version").asText())
             .commit();
         continue;
       }
@@ -380,7 +379,8 @@ public class GenerateTables {
       for (FileScanTask task : tasks) {
         if (task.file().location().endsWith("/data/" + tag + ".parquet")) {
           if (!task.deletes().isEmpty()) {
-            throw new IllegalArgumentException("Data file " + tag + " already has deletes");
+            throw new IllegalArgumentException(
+                "Data file " + tag + " has deletes; this commit needs a data file without any");
           }
           target = task.file();
         }
