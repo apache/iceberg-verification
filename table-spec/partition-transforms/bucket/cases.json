@@ -19,9 +19,13 @@
     {
       "id": "bucket-decimal-9-2-100",
       "valid": true,
-      "input": { "transform": "bucket[100]", "source_type": "decimal(9, 2)", "values": [null, "14.20"] },
-      "decoded": { "result_types": ["int"], "values": [null, 59] },
-      "clause": "Appendix B: decimal 14.20 hashes from its minimum two's-complement big-endian unscaled value; bucket discards the sign bit",
+      "input": {
+        "transform": "bucket[100]",
+        "source_type": "decimal(9, 2)",
+        "values": [null, "14.20", "-1.28", "-1.29", "1.27", "1.28", "0.00"]
+      },
+      "decoded": { "result_types": ["int"], "values": [null, 59, 77, 9, 73, 49, 27] },
+      "clause": "Decimal values are hashed using the minimum number of bytes required to hold the unscaled value as a two’s complement big-endian",
       "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-b-32-bit-hash-requirements"
     },
     {
