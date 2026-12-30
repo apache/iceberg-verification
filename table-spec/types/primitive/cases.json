@@ -154,6 +154,15 @@
       "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
     },
     {
+      "id": "fixed-16-spaced-param",
+      "valid": true,
+      "normative_level": "should",
+      "input": "fixed[ 16 ]",
+      "decoded": { "type": "fixed", "length": 16 },
+      "clause": "Appendix C: readers should accept optional whitespace around parameters; a reader that rejects fixed[ 16 ] is still conformant",
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
+    },
+    {
       "id": "decimal-9-2",
       "valid": true,
       "input": "decimal(9,2)",
