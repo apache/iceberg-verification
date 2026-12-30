@@ -20,11 +20,21 @@ package org.apache.iceberg.verification;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.stream.Collectors;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.iceberg.DataFile;
 import org.apache.iceberg.Schema;
 import org.apache.iceberg.SchemaParser;
+import org.apache.iceberg.Table;
+import org.apache.iceberg.hadoop.HadoopTables;
 import org.apache.iceberg.util.JsonUtil;
 import org.apache.parquet.example.data.simple.SimpleGroupFactory;
+import org.apache.parquet.hadoop.ParquetFileReader;
+import org.apache.parquet.hadoop.util.HadoopInputFile;
+import org.apache.parquet.schema.GroupType;
 import org.apache.parquet.schema.MessageType;
 
 /** Run from reference-tables with the same classpath as GenerateTables. */
@@ -56,6 +66,42 @@ public class TestGenerateTables {
     expectFailure("c1", () -> fill(groups, schema, missing));
     expectFailure("c1", () -> fill(groups, schema, explicitNull));
     expectFailure("c6", () -> fill(groups, schema, nested));
+
+    writtenFileKeepsIds(input, commit);
+  }
+
+  static void writtenFileKeepsIds(JsonNode input, JsonNode commit) throws IOException {
+    Path dir = Files.createTempDirectory("partial-field-ids");
+    try {
+      Table table =
+          new HadoopTables(new Configuration())
+              .create(
+                  SchemaParser.fromJson(input.get("schema")), dir.resolve("table").toString());
+      DataFile file = GenerateTables.writeWithFileSchema(table, commit);
+      try (ParquetFileReader reader =
+          ParquetFileReader.open(
+              HadoopInputFile.fromPath(
+                  new org.apache.hadoop.fs.Path(file.location()), new Configuration()))) {
+        MessageType written = reader.getFooter().getFileMetaData().getSchema();
+        String ids = fieldIds(written);
+        if (!ids.equals("code:null c1:1 c3:3[c7:7 c6:6] c2:2")) {
+          throw new AssertionError("Unexpected field IDs in the written file: " + ids);
+        }
+      }
+    } finally {
+      GenerateTables.deleteRecursively(dir);
+    }
+  }
+
+  static String fieldIds(GroupType group) {
+    return group.getFields().stream()
+        .map(
+            field ->
+                field.getName()
+                    + ":"
+                    + (field.getId() == null ? "null" : field.getId().intValue())
+                    + (field.isPrimitive() ? "" : "[" + fieldIds(field.asGroupType()) + "]"))
+        .collect(Collectors.joining(" "));
   }
 
   static void fill(SimpleGroupFactory groups, Schema schema, JsonNode row) {

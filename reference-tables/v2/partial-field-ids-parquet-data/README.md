@@ -26,6 +26,10 @@ column missing its field ID. The physical order differs from the table
 schema's, including inside the struct. The name mapping lists `code` but
 omits the physical names of the columns that carry IDs.
 
+`code` is the first physical column on purpose: a reader that decides from the
+first column alone whether a file has field IDs fails here. The table does not
+cover a column without an ID in any other position.
+
 | Field ID | Table name | Physical name | Field ID in the file |
 | -- | -- | -- | -- |
 | 1 | `id` | `c1` | yes |
@@ -36,12 +40,16 @@ omits the physical names of the columns that carry IDs.
 | 4 | `code` | `code` | no |
 | 5 | `added` | not in the file | |
 
-Under [Column Projection](https://iceberg.apache.org/spec/#column-projection),
-as clarified by [apache/iceberg#19037](https://github.com/apache/iceberg/pull/19037)
-and the [dev@ discussion](https://lists.apache.org/thread/tct2yp45ytsb6dqw1tq7b8gnfnp7jndo),
-the name mapping applies only to files with no field IDs. This file has IDs,
-so the non-null values in `code` cannot supply field 4. Both field 4 and the
-absent field 5 read as null in every row.
+[Column Projection](https://github.com/apache/iceberg/blob/457e5d14d8bac878a33b5543e31b3791c7866757/format/spec.md#column-projection)
+scopes its fallback rules to one kind of file: "Values for files with no field
+ids in a data file must be resolved according the following rules". It says
+nothing about a file where only some columns have IDs.
+
+This table reads that clause as limiting the name mapping to files with no
+field IDs at all, following the
+[dev@ discussion](https://lists.apache.org/thread/tct2yp45ytsb6dqw1tq7b8gnfnp7jndo).
+This file has IDs, so the non-null values in `code` cannot supply field 4. Both
+field 4 and the absent field 5 read as null in every row.
 
 This table leaves out partition fallback, defaults and ID-less children of
 lists and maps. The spec does not settle how to resolve those children.

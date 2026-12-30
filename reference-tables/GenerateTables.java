@@ -167,6 +167,9 @@ public class GenerateTables {
     Map<String, String> props = new HashMap<>();
     props.put(TableProperties.FORMAT_VERSION, String.valueOf(formatVersion));
     if (input.has("properties")) {
+      if (input.get("properties").has(TableProperties.FORMAT_VERSION)) {
+        throw new IllegalArgumentException("Set format-version in the Input, not in properties");
+      }
       for (Map.Entry<String, JsonNode> e : input.get("properties").properties()) {
         JsonNode value = e.getValue();
         props.put(e.getKey(), value.isTextual() ? value.textValue() : value.toString());
