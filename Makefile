@@ -18,7 +18,7 @@
 SHELL := bash
 PYTHON ?= python3
 PRETTIER := npx --no-install prettier
-FIXTURES := "table-spec/**/cases.json"
+FIXTURES := "table-spec/**/cases.json" "rest-spec/**/cases.json"
 VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
@@ -49,7 +49,7 @@ lint: $(NODE_STAMP) ## Fail if any JSON fixture is not formatted
 validate: $(VENV_STAMP) ## Validate every cases.json against the JSON Schemas
 	$(VENV_PYTHON) dev/validate-fixtures.py
 
-# Each fixture is written into a scratch table-spec tree. The well-formed one must
+# Each fixture is written into a scratch fixture tree. The well-formed one must
 # be accepted, so a validator that cannot run at all fails here; every malformed
 # one must be rejected by the validator itself (exit 1 and a FAILED report), not
 # by a crash.
@@ -57,20 +57,21 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	@set -e; \
 	run_validator() { \
 	  d="$$(mktemp -d)"; \
-	  mkdir -p "$$d/table-spec/types/x"; \
-	  printf '%s' "$$1" > "$$d/table-spec/types/x/cases.json"; \
+	  fixture_dir="$$d/$${2:-table-spec/types/x}"; \
+	  mkdir -p "$$fixture_dir"; \
+	  printf '%s' "$$1" > "$$fixture_dir/cases.json"; \
 	  rc=0; out="$$($(VENV_PYTHON) dev/validate-fixtures.py "$$d" 2>&1)" || rc=$$?; \
 	  rm -rf "$$d"; \
 	}; \
 	assert_accept() { \
-	  run_validator "$$2"; \
+	  run_validator "$$2" "$${3:-}"; \
 	  if [ "$$rc" -ne 0 ]; then \
 	    echo "FAILED: validator rejected a well-formed fixture ($$1)"; echo "$$out"; exit 1; \
 	  fi; \
 	  echo "ok: accepted ($$1)"; \
 	}; \
 	assert_reject() { \
-	  run_validator "$$2"; \
+	  run_validator "$$2" "$${3:-}"; \
 	  if [ "$$rc" -ne 1 ] || ! grep -q '^FAILED: ' <<< "$$out"; then \
 	    echo "FAILED: validator did not reject a malformed fixture ($$1), exit code $$rc"; echo "$$out"; exit 1; \
 	  fi; \
@@ -80,6 +81,8 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	assert_reject "spec_ref not pinned to a commit" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"format/spec.md#x"}]}'; \
 	assert_reject "spec_ref pinned to a branch" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/main/format/spec.md#x"}]}'; \
 	assert_reject "valid:true with no decoded" '{"cases":[{"id":"a","valid":true,"input":"int","clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
+	mask_dir=rest-spec/read-restrictions/required-column-projections/mask-alphanum; \
+	assert_accept "well-formed ReadRestrictions fixture" "$$(cat "$$mask_dir/cases.json")" "$$mask_dir"; \
 	assert_reject "valid:false carrying decoded" '{"cases":[{"id":"a","valid":false,"input":"bad","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
 	assert_reject "unknown property" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x","spec-ref":"typo"}]}'; \
 	assert_reject "duplicate id in a surface" '{"cases":[{"id":"a","valid":true,"input":"int","decoded":{"type":"int"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"},{"id":"a","valid":true,"input":"long","decoded":{"type":"long"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
@@ -159,6 +162,7 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	assert_partition_transform_reject "lowercase binary bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"binary","values":[null,"00ff"]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
 	assert_partition_transform_reject "non-string fixed bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"fixed[4]","values":[null,5]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
 	assert_partition_transform_reject "partition transform misspelled field" '{"cases":[{"id":"a","valid":true,"input":{"transform":"identity","source-type":"int","values":[1,null]},"decoded":{"result_types":["int"],"values":[1,null]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'
+	$(VENV_PYTHON) dev/test-read-restrictions-validation.py
 
 license: ## Check ASF license headers with Apache RAT
 	dev/check-license

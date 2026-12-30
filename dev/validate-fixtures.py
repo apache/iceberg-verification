@@ -36,6 +36,7 @@ import jsonschema
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_DIR = os.path.join(HERE, "schema")
+READ_RESTRICTIONS_PROJECTIONS = "rest-spec/read-restrictions/required-column-projections/"
 
 
 def _load_schema(name):
@@ -507,6 +508,27 @@ def _computed_value_errors(path, doc):
     return errors
 
 
+def _read_restrictions_errors(path, doc, action_directory):
+    errors = []
+    for index, case in enumerate(doc["cases"]):
+        case_input = case["input"]
+        # The schema requires exactly one projection. If it allows more, check each one.
+        projection = case_input["read-restrictions"]["required-column-projections"][0]
+        field = case_input["field"]
+        action = projection["action"]
+        case_location = f"{path}: cases/{index}"
+        location = f"{case_location}/input/read-restrictions/required-column-projections/0"
+        if projection["field-id"] != field["id"]:
+            errors.append(f"{location}/field-id: must match input.field.id")
+        if action != action_directory:
+            errors.append(f"{location}/action: must match action directory '{action_directory}'")
+        if action == "replace-with-null" and field["required"] and case["valid"]:
+            errors.append(
+                f"{case_location}/valid: must be false for replace-with-null on a required field"
+            )
+    return errors
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
     base_validator = jsonschema.Draft202012Validator(_load_schema("cases.base.schema.json"))
@@ -514,8 +536,15 @@ def main():
     partition_transforms_validator = jsonschema.Draft202012Validator(
         _load_schema("cases.partition-transforms.schema.json")
     )
+    read_restrictions_validator = jsonschema.Draft202012Validator(
+        _load_schema("cases.read-restrictions.schema.json")
+    )
 
-    files = sorted(glob.glob(f"{root}/table-spec/**/cases.json", recursive=True))
+    files = sorted(
+        path
+        for spec in ("table-spec", "rest-spec")
+        for path in glob.glob(f"{root}/{spec}/**/cases.json", recursive=True)
+    )
     if not files:
         print("no cases.json files found", file=sys.stderr)
         return 1
@@ -532,11 +561,15 @@ def main():
             continue
 
         file_error_count = len(errors)
+        relative_path = _rel(os.path.relpath(path, root))
+        read_restrictions_projection = relative_path.startswith(READ_RESTRICTIONS_PROJECTIONS)
         validators = [base_validator]
         if _is_types_surface(path):
             validators.append(types_validator)
         if _is_partition_transforms_surface(path):
             validators.append(partition_transforms_validator)
+        if read_restrictions_projection:
+            validators.append(read_restrictions_validator)
         for validator in validators:
             for err in sorted(validator.iter_errors(doc), key=str):
                 where = "/".join(str(p) for p in err.absolute_path) or "(root)"
@@ -548,13 +581,16 @@ def main():
                     path, doc, check_values=len(errors) == file_error_count
                 )
             )
+        if read_restrictions_projection and len(errors) == file_error_count:
+            projection_path = relative_path[len(READ_RESTRICTIONS_PROJECTIONS):]
+            action_directory = projection_path.split("/", 1)[0]
+            errors.extend(_read_restrictions_errors(path, doc, action_directory))
 
         cases = doc.get("cases") if isinstance(doc, dict) else None
         if isinstance(cases, list):
-            # ids are unique per surface (the top-level dir under table-spec), so a
-            # future surface may reuse names like int/string/timestamp.
-            parts = _rel(os.path.relpath(path, root)).split("/")
-            surface = parts[parts.index("table-spec") + 1] if "table-spec" in parts and parts.index("table-spec") + 1 < len(parts) else parts[0]
+            # IDs are unique within the first directory under each spec root.
+            surface = _rel(os.path.dirname(os.path.relpath(path, root))).split("/")
+            surface = "/".join(surface[:2])
             for i, case in enumerate(cases):
                 if isinstance(case, dict) and isinstance(case.get("id"), str) and case["id"]:
                     cid = case["id"]
