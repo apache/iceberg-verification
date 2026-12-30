@@ -24,6 +24,7 @@ schema, when present; case ids must be unique within a surface.
 
 import glob
 import json
+import math
 import os
 import re
 import struct
@@ -103,6 +104,8 @@ DATE_TRANSFORM_TYPES = {
 }
 HOUR_TYPES = {"timestamp", "timestamptz", "timestamp_ns", "timestamptz_ns"}
 VOID_TYPES = IDENTITY_TYPES | {"geometry", "geography"}
+FLOAT_TYPES = {"float", "double"}
+NON_FINITE_FLOAT_VALUES = {"NaN", "Infinity", "-Infinity"}
 
 
 def _type_family(type_name):
@@ -131,6 +134,48 @@ def _transform_family(transform):
 
 def _json_scalar_equal(left, right):
     return type(left) is type(right) and left == right
+
+
+def _float_value_errors(label, field, type_names, values):
+    """Reject float/double values that are neither finite numbers nor a known string."""
+    if not isinstance(values, list) or not isinstance(type_names, (list, tuple, set)):
+        return []
+    float_types = {
+        name for name in type_names if isinstance(name, str) and name in FLOAT_TYPES
+    }
+    if not float_types:
+        return []
+    # The narrowest recorded type decides whether a number is finite.
+    narrowest = "float" if "float" in float_types else "double"
+
+    errors = []
+    for value_index, value in enumerate(values):
+        if isinstance(value, str):
+            if value not in NON_FINITE_FLOAT_VALUES:
+                errors.append(
+                    f"{label}: {field}/{value_index} for float/double must be a "
+                    f"finite JSON number or one of {sorted(NON_FINITE_FLOAT_VALUES)}; "
+                    f"found {json.dumps(value)}"
+                )
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            if not _is_finite_as(narrowest, value):
+                errors.append(
+                    f"{label}: {field}/{value_index} is not a finite {narrowest}; "
+                    f"write a non-finite value as one of "
+                    f"{sorted(NON_FINITE_FLOAT_VALUES)}"
+                )
+    return errors
+
+
+def _is_finite_as(type_name, value):
+    """Whether a JSON number is finite once decoded as a float or a double."""
+    try:
+        number = float(value)
+        if type_name == "float":
+            number = struct.unpack("<f", struct.pack("<f", number))[0]
+    except OverflowError:
+        return False
+    return math.isfinite(number)
 
 
 def _partition_transform_errors(path, doc, check_values=True):
@@ -175,6 +220,13 @@ def _partition_transform_errors(path, doc, check_values=True):
                 f"{label}: transform '{transform}' does not support source type "
                 f"'{source_type}'"
             )
+
+        errors.extend(
+            _float_value_errors(label, "input.values", [source_type], values)
+        )
+        errors.extend(
+            _float_value_errors(label, "decoded.values", result_types, expected)
+        )
 
         if isinstance(values, list) and isinstance(expected, list):
             if len(values) != len(expected):

@@ -104,6 +104,12 @@ the source type is already `int`).
 - `boolean`, `int`, and temporal ordinal results are JSON primitives.
 - `long` values are decimal strings so JSON number handling cannot lose 64-bit
   precision.
+- Non-finite `float` and `double` values are the JSON strings `"NaN"`,
+  `"Infinity"`, and `"-Infinity"`; finite values remain JSON numbers. These
+  strings have special meaning only when the value type is `float` or `double`.
+  The Iceberg specification describes float/double single-value serialization
+  as a JSON number but does not define a form for non-finite values, so these
+  strings are a fixture-format convention like the long-as-string rule.
 - Decimal values are scale-preserving strings. For example, `"14.20"` is not
   rewritten as `"14.2"`.
 - `fixed` and `binary` values are uppercase hexadecimal strings with two digits
@@ -134,7 +140,10 @@ For each case in a subscribed directory:
 3. Decode each member of `input.values`, apply the bound transform in order,
    and normalize only the transport encodings documented above.
 4. Compare each result exactly with the value at the same index in
-   `decoded.values`.
+   `decoded.values`. Where the expected `float` or `double` value is `"NaN"`,
+   the result must be a NaN: test it with a NaN predicate, because a NaN is not
+   equal to itself. Its sign bit and payload are not compared. Where it is
+   `"Infinity"` or `"-Infinity"`, the result must be the infinity of that sign.
 
 Report every difference. A result-type failure is labeled
 `<subdirectory>/<case-id> result_type`; a value failure is labeled
@@ -150,6 +159,11 @@ bucket vectors are copied from Appendix B and converted to `bucket[100]` using
 the specified sign-bit rule. The values were independently cross-checked
 against Apache Iceberg Java transform tests and PyIceberg transform tests. Those
 implementations are cross-checks, not the source of truth.
+
+The non-finite `identity` cases follow from the Partition Transforms table,
+which defines `identity` as "Source value, unmodified". They were cross-checked
+by applying the identity transform to each value in Apache Iceberg Java 1.11.0
+and PyIceberg 0.12.0.
 
 Run `make validate` to recompute every `bucket`, `truncate`, `year`, `month`,
 `day`, and `hour` value from its input. Bucket values come from Appendix B's
@@ -177,9 +191,16 @@ int/long hash rule; the checker follows the published vector.
   The pre-epoch nanosecond cases use an exact microsecond value instead.
 - `identity` for `geometry` and `geography`, which the Partition Transforms
   table explicitly excludes.
+- The sign bit and payload of a NaN. There is no `"-NaN"` form. Whether NaNs
+  with the sign bit set are distinct values is under discussion in
+  [apache/iceberg#19040][nan-sign].
+- `-0.0`. This surface does not assert that it is preserved or distinguished
+  from `0.0`; the cases write zero as `0`.
 - `void` for nested values and `variant`. The cases cover the primitive types
   shared with the type surface. `geometry` and `geography` are null-only because
   this surface does not choose a language-neutral geospatial value encoding.
 - Exact bytes except where a transform definition operates on bytes. Even for
   `fixed` and `binary`, the assertion is the decoded logical byte sequence, not
   a file or metadata encoding.
+
+[nan-sign]: https://github.com/apache/iceberg/issues/19040
