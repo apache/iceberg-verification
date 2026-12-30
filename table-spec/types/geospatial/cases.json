@@ -10,6 +10,15 @@
       "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
     },
     {
+      "id": "geometry-crs84-spaced-param",
+      "valid": true,
+      "normative_level": "should",
+      "input": "geometry( OGC:CRS84 )",
+      "decoded": { "type": "geometry", "crs": "OGC:CRS84" },
+      "clause": "Appendix C: readers should accept optional whitespace around parameters; a reader that rejects geometry( OGC:CRS84 ) is still conformant",
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
+    },
+    {
       "id": "geometry-srid",
       "valid": true,
       "input": "geometry(srid:4326)",
@@ -43,6 +52,15 @@
       "decoded": { "type": "geography", "crs": "OGC:CRS84", "algorithm": "spherical" },
       "canonical": "geography(OGC:CRS84, spherical)",
       "clause": "geography(C, A) with explicit CRS and algorithm; the canonical serialized form is the unquoted \"geography(<C>, <A>)\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
+    },
+    {
+      "id": "geography-crs84-spherical-spaced-params",
+      "valid": true,
+      "normative_level": "should",
+      "input": "geography( OGC:CRS84 , spherical )",
+      "decoded": { "type": "geography", "crs": "OGC:CRS84", "algorithm": "spherical" },
+      "clause": "Appendix C: readers should accept optional whitespace around parameters and separators; a reader that rejects geography( OGC:CRS84 , spherical ) is still conformant",
       "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#appendix-c-json-serialization"
     },
     {
