@@ -31,7 +31,7 @@
         ]
       },
       "clause": "Partition Transforms: extract a date day, as days from 1970-01-01; expected values are logical dates",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "day-timestamp",
@@ -64,7 +64,7 @@
         ]
       },
       "clause": "Partition Transforms: extract a timestamp day; expected values are logical dates",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "day-timestamptz",
@@ -101,7 +101,7 @@
         ]
       },
       "clause": "Partition Transforms: timestamp-with-zone day uses the instant, including offset-equivalent values that cross a local date",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "day-timestamp-ns",
@@ -134,7 +134,7 @@
         ]
       },
       "clause": "Partition Transforms: extract a nanosecond timestamp day; expected values are logical dates",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     },
     {
       "id": "day-timestamptz-ns",
@@ -171,7 +171,7 @@
         ]
       },
       "clause": "Partition Transforms: zoned nanosecond timestamp day uses the instant across offsets",
-      "spec_ref": "format/spec.md#partition-transforms"
+      "spec_ref": "https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#partition-transforms"
     }
   ]
 }
