@@ -59,6 +59,11 @@ def _is_partition_transforms_surface(path):
     )
 
 
+def _is_expressions_json_surface(path):
+    p = _rel(path)
+    return "/expressions-spec/json/" in p or p.startswith("expressions-spec/json/")
+
+
 IDENTITY_TYPES = {
     "unknown",
     "boolean",
@@ -514,8 +519,14 @@ def main():
     partition_transforms_validator = jsonschema.Draft202012Validator(
         _load_schema("cases.partition-transforms.schema.json")
     )
+    expressions_json_validator = jsonschema.Draft202012Validator(
+        _load_schema("cases.expressions-json.schema.json")
+    )
 
-    files = sorted(glob.glob(f"{root}/table-spec/**/cases.json", recursive=True))
+    files = sorted(
+        glob.glob(f"{root}/table-spec/**/cases.json", recursive=True)
+        + glob.glob(f"{root}/expressions-spec/**/cases.json", recursive=True)
+    )
     if not files:
         print("no cases.json files found", file=sys.stderr)
         return 1
@@ -537,6 +548,8 @@ def main():
             validators.append(types_validator)
         if _is_partition_transforms_surface(path):
             validators.append(partition_transforms_validator)
+        if _is_expressions_json_surface(path):
+            validators.append(expressions_json_validator)
         for validator in validators:
             for err in sorted(validator.iter_errors(doc), key=str):
                 where = "/".join(str(p) for p in err.absolute_path) or "(root)"
@@ -551,10 +564,12 @@ def main():
 
         cases = doc.get("cases") if isinstance(doc, dict) else None
         if isinstance(cases, list):
-            # ids are unique per surface (the top-level dir under table-spec), so a
-            # future surface may reuse names like int/string/timestamp.
+            # ids are unique per surface (the top-level dir under table-spec or
+            # expressions-spec), so a future surface may reuse names like
+            # int/string/timestamp.
             parts = _rel(os.path.relpath(path, root)).split("/")
-            surface = parts[parts.index("table-spec") + 1] if "table-spec" in parts and parts.index("table-spec") + 1 < len(parts) else parts[0]
+            spec = "expressions-spec" if parts[0] == "expressions-spec" else "table-spec"
+            surface = parts[parts.index(spec) + 1] if spec in parts and parts.index(spec) + 1 < len(parts) else parts[0]
             for i, case in enumerate(cases):
                 if isinstance(case, dict) and isinstance(case.get("id"), str) and case["id"]:
                     cid = case["id"]

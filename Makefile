@@ -18,7 +18,7 @@
 SHELL := bash
 PYTHON ?= python3
 PRETTIER := npx --no-install prettier
-FIXTURES := "table-spec/**/cases.json"
+FIXTURES := "table-spec/**/cases.json" "expressions-spec/**/cases.json"
 VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 VENV_STAMP := $(VENV)/.installed
@@ -57,20 +57,22 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	@set -e; \
 	run_validator() { \
 	  d="$$(mktemp -d)"; \
-	  mkdir -p "$$d/table-spec/types/x"; \
-	  printf '%s' "$$1" > "$$d/table-spec/types/x/cases.json"; \
+	  for dir in $${2:-table-spec/types/x}; do \
+	    mkdir -p "$$d/$$dir"; \
+	    printf '%s' "$$1" > "$$d/$$dir/cases.json"; \
+	  done; \
 	  rc=0; out="$$($(VENV_PYTHON) dev/validate-fixtures.py "$$d" 2>&1)" || rc=$$?; \
 	  rm -rf "$$d"; \
 	}; \
 	assert_accept() { \
-	  run_validator "$$2"; \
+	  run_validator "$$2" "$$3"; \
 	  if [ "$$rc" -ne 0 ]; then \
 	    echo "FAILED: validator rejected a well-formed fixture ($$1)"; echo "$$out"; exit 1; \
 	  fi; \
 	  echo "ok: accepted ($$1)"; \
 	}; \
 	assert_reject() { \
-	  run_validator "$$2"; \
+	  run_validator "$$2" "$$3"; \
 	  if [ "$$rc" -ne 1 ] || ! grep -q '^FAILED: ' <<< "$$out"; then \
 	    echo "FAILED: validator did not reject a malformed fixture ($$1), exit code $$rc"; echo "$$out"; exit 1; \
 	  fi; \
@@ -158,7 +160,13 @@ selftest: $(VENV_STAMP) ## Check the validator accepts a good fixture and reject
 	assert_partition_transform_reject "non-string binary bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"binary","values":[null,5]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
 	assert_partition_transform_reject "lowercase binary bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"binary","values":[null,"00ff"]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
 	assert_partition_transform_reject "non-string fixed bucket input" '{"cases":[{"id":"a","valid":true,"input":{"transform":"bucket[100]","source_type":"fixed[4]","values":[null,5]},"decoded":{"result_types":["int"],"values":[null,0]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}' 'cases/0/input/values/1' bucket; \
-	assert_partition_transform_reject "partition transform misspelled field" '{"cases":[{"id":"a","valid":true,"input":{"transform":"identity","source-type":"int","values":[1,null]},"decoded":{"result_types":["int"],"values":[1,null]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'
+	assert_partition_transform_reject "partition transform misspelled field" '{"cases":[{"id":"a","valid":true,"input":{"transform":"identity","source-type":"int","values":[1,null]},"decoded":{"result_types":["int"],"values":[1,null]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/61fbae0881737526519cfd5e2cc2dd5aa2b59b28/format/spec.md#x"}]}'; \
+	assert_accept "well-formed expression" '{"cases":[{"id":"a","valid":true,"input":{"type":"eq","left":{"type":"reference","name":"a"},"right":1},"decoded":{"type":"eq","left":{"type":"reference","id":null,"name":"a"},"right":{"type":"literal","value":1,"data-type":null}},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}' expressions-spec/json/x; \
+	assert_reject "decoded literal without data-type" '{"cases":[{"id":"a","valid":true,"input":1,"decoded":{"type":"literal","value":1},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}' expressions-spec/json/x; \
+	assert_reject "decoded reference with extra key" '{"cases":[{"id":"a","valid":true,"input":{"type":"reference","name":"a"},"decoded":{"type":"reference","id":null,"name":"a","term":"a"},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}' expressions-spec/json/x; \
+	assert_accept "same id in two expressions-spec surfaces" '{"cases":[{"id":"a","valid":true,"input":{"type":"eq","left":{"type":"reference","name":"a"},"right":1},"decoded":{"type":"eq","left":{"type":"reference","id":null,"name":"a"},"right":{"type":"literal","value":1,"data-type":null}},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}' 'expressions-spec/json/x expressions-spec/other/x'; \
+	assert_reject "decoded reference without id or name" '{"cases":[{"id":"a","valid":true,"input":{"type":"reference","name":"a"},"decoded":{"type":"reference","id":null,"name":null},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}' expressions-spec/json/x; \
+	assert_reject "decoded apply with empty identifier" '{"cases":[{"id":"a","valid":true,"input":{"type":"apply","function":[],"arguments":[]},"decoded":{"type":"apply","function":{"catalog":null,"identifier":[]},"arguments":[]},"clause":"c","spec_ref":"https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#x"}]}' expressions-spec/json/x
 
 license: ## Check ASF license headers with Apache RAT
 	dev/check-license

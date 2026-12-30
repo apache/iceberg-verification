@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iceberg.apache.org/verification/cases.expressions-json.schema.json",
+  "title": "Conformance cases (expressions JSON surface extension)",
+  "description": "Extra constraints for expressions-spec/json: every case cites the spec, and a case's decoded is a normal-form expression node as defined in expressions-spec/json/README.md. Applied on top of cases.base.schema.json by dev/validate-fixtures.py.",
+  "type": "object",
+  "required": ["cases"],
+  "properties": {
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["clause", "spec_ref"],
+        "properties": {
+          "clause": { "type": "string", "minLength": 1 },
+          "spec_ref": { "type": "string", "minLength": 1 },
+          "decoded": { "$ref": "#/$defs/node" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "node": { "oneOf": [{ "$ref": "#/$defs/expr" }, { "$ref": "#/$defs/predicate" }] },
+    "expr": { "oneOf": [{ "$ref": "#/$defs/literal" }, { "$ref": "#/$defs/reference" }, { "$ref": "#/$defs/apply" }] },
+    "literal": {
+      "type": "object",
+      "required": ["type", "value", "data-type"],
+      "properties": {
+        "type": { "const": "literal" },
+        "value": true,
+        "data-type": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "reference": {
+      "type": "object",
+      "required": ["type", "id", "name"],
+      "properties": {
+        "type": { "const": "reference" },
+        "id": { "type": ["integer", "null"] },
+        "name": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false,
+      "anyOf": [{ "properties": { "id": { "type": "integer" } } }, { "properties": { "name": { "type": "string" } } }]
+    },
+    "apply": {
+      "type": "object",
+      "required": ["type", "function", "arguments"],
+      "properties": {
+        "type": { "const": "apply" },
+        "function": {
+          "type": "object",
+          "required": ["catalog", "identifier"],
+          "properties": {
+            "catalog": { "type": ["string", "null"] },
+            "identifier": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        },
+        "arguments": { "type": "array", "items": { "$ref": "#/$defs/node" } }
+      },
+      "additionalProperties": false
+    },
+    "predicate": {
+      "oneOf": [
+        { "type": "boolean" },
+        {
+          "type": "object",
+          "required": ["type", "child"],
+          "properties": { "type": { "const": "not" }, "child": { "$ref": "#/$defs/predicate" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "left", "right"],
+          "properties": {
+            "type": { "enum": ["and", "or"] },
+            "left": { "$ref": "#/$defs/predicate" },
+            "right": { "$ref": "#/$defs/predicate" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "child"],
+          "properties": {
+            "type": { "enum": ["is-null", "not-null", "is-nan", "not-nan"] },
+            "child": { "$ref": "#/$defs/expr" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "left", "right"],
+          "properties": {
+            "type": { "enum": ["lt", "lt-eq", "gt", "gt-eq", "eq", "not-eq", "starts-with", "not-starts-with"] },
+            "left": { "$ref": "#/$defs/expr" },
+            "right": { "$ref": "#/$defs/expr" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "child", "values"],
+          "properties": {
+            "type": { "enum": ["in", "not-in"] },
+            "child": { "$ref": "#/$defs/expr" },
+            "values": { "type": "array", "items": { "$ref": "#/$defs/literal" } }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

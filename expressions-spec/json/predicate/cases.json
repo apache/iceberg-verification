@@ -1,0 +1,323 @@
+{
+  "cases": [
+    {
+      "id": "true",
+      "valid": true,
+      "input": true,
+      "decoded": true,
+      "clause": "PREDICATE: true | false",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "false",
+      "valid": true,
+      "input": false,
+      "decoded": false,
+      "clause": "PREDICATE: true | false",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "not",
+      "valid": true,
+      "input": { "type": "not", "child": { "type": "is-null", "child": { "type": "reference", "name": "a" } } },
+      "decoded": {
+        "type": "not",
+        "child": { "type": "is-null", "child": { "type": "reference", "id": null, "name": "a" } }
+      },
+      "clause": "| { \"type\": \"not\", \"child\": PREDICATE }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "and",
+      "valid": true,
+      "input": {
+        "type": "and",
+        "left": { "type": "is-null", "child": { "type": "reference", "name": "a" } },
+        "right": { "type": "not-null", "child": { "type": "reference", "name": "a" } }
+      },
+      "decoded": {
+        "type": "and",
+        "left": { "type": "is-null", "child": { "type": "reference", "id": null, "name": "a" } },
+        "right": { "type": "not-null", "child": { "type": "reference", "id": null, "name": "a" } }
+      },
+      "clause": "BINARY_OP: \"and\" | \"or\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "or",
+      "valid": true,
+      "input": {
+        "type": "or",
+        "left": { "type": "is-null", "child": { "type": "reference", "name": "a" } },
+        "right": { "type": "not-null", "child": { "type": "reference", "name": "b" } }
+      },
+      "decoded": {
+        "type": "or",
+        "left": { "type": "is-null", "child": { "type": "reference", "id": null, "name": "a" } },
+        "right": { "type": "not-null", "child": { "type": "reference", "id": null, "name": "b" } }
+      },
+      "clause": "BINARY_OP: \"and\" | \"or\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "is-null",
+      "valid": true,
+      "input": { "type": "is-null", "child": { "type": "reference", "name": "a" } },
+      "decoded": { "type": "is-null", "child": { "type": "reference", "id": null, "name": "a" } },
+      "clause": "UNARY_OP: \"is-null\" | \"not-null\" | \"is-nan\" | \"not-nan\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "not-null",
+      "valid": true,
+      "input": { "type": "not-null", "child": { "type": "reference", "name": "a" } },
+      "decoded": { "type": "not-null", "child": { "type": "reference", "id": null, "name": "a" } },
+      "clause": "UNARY_OP: \"is-null\" | \"not-null\" | \"is-nan\" | \"not-nan\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "is-nan",
+      "valid": true,
+      "input": { "type": "is-nan", "child": { "type": "reference", "name": "a" } },
+      "decoded": { "type": "is-nan", "child": { "type": "reference", "id": null, "name": "a" } },
+      "clause": "UNARY_OP: \"is-null\" | \"not-null\" | \"is-nan\" | \"not-nan\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "not-nan",
+      "valid": true,
+      "input": { "type": "not-nan", "child": { "type": "reference", "name": "a" } },
+      "decoded": { "type": "not-nan", "child": { "type": "reference", "id": null, "name": "a" } },
+      "clause": "UNARY_OP: \"is-null\" | \"not-null\" | \"is-nan\" | \"not-nan\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "lt",
+      "valid": true,
+      "input": { "type": "lt", "left": { "type": "reference", "name": "a" }, "right": 34 },
+      "decoded": {
+        "type": "lt",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": 34, "data-type": null }
+      },
+      "clause": "CMP_OP: \"lt\" | \"lt-eq\" | \"gt\" | \"gt-eq\" | \"eq\" | \"not-eq\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "lt-eq",
+      "valid": true,
+      "input": { "type": "lt-eq", "left": { "type": "reference", "name": "a" }, "right": 34 },
+      "decoded": {
+        "type": "lt-eq",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": 34, "data-type": null }
+      },
+      "clause": "CMP_OP: \"lt\" | \"lt-eq\" | \"gt\" | \"gt-eq\" | \"eq\" | \"not-eq\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "gt",
+      "valid": true,
+      "input": { "type": "gt", "left": { "type": "reference", "name": "a" }, "right": 34 },
+      "decoded": {
+        "type": "gt",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": 34, "data-type": null }
+      },
+      "clause": "CMP_OP: \"lt\" | \"lt-eq\" | \"gt\" | \"gt-eq\" | \"eq\" | \"not-eq\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "gt-eq",
+      "valid": true,
+      "input": { "type": "gt-eq", "left": { "type": "reference", "name": "a" }, "right": 34 },
+      "decoded": {
+        "type": "gt-eq",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": 34, "data-type": null }
+      },
+      "clause": "CMP_OP: \"lt\" | \"lt-eq\" | \"gt\" | \"gt-eq\" | \"eq\" | \"not-eq\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "eq",
+      "valid": true,
+      "input": { "type": "eq", "left": { "type": "reference", "name": "a" }, "right": 34 },
+      "decoded": {
+        "type": "eq",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": 34, "data-type": null }
+      },
+      "clause": "CMP_OP: \"lt\" | \"lt-eq\" | \"gt\" | \"gt-eq\" | \"eq\" | \"not-eq\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "not-eq",
+      "valid": true,
+      "input": { "type": "not-eq", "left": { "type": "reference", "name": "a" }, "right": 34 },
+      "decoded": {
+        "type": "not-eq",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": 34, "data-type": null }
+      },
+      "clause": "CMP_OP: \"lt\" | \"lt-eq\" | \"gt\" | \"gt-eq\" | \"eq\" | \"not-eq\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "starts-with",
+      "valid": true,
+      "input": { "type": "starts-with", "left": { "type": "reference", "name": "a" }, "right": "ab" },
+      "decoded": {
+        "type": "starts-with",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": "ab", "data-type": null }
+      },
+      "clause": "| \"starts-with\" | \"not-starts-with\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "not-starts-with",
+      "valid": true,
+      "input": { "type": "not-starts-with", "left": { "type": "reference", "name": "a" }, "right": "ab" },
+      "decoded": {
+        "type": "not-starts-with",
+        "left": { "type": "reference", "id": null, "name": "a" },
+        "right": { "type": "literal", "value": "ab", "data-type": null }
+      },
+      "clause": "| \"starts-with\" | \"not-starts-with\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "in-values-list",
+      "valid": true,
+      "input": {
+        "type": "in",
+        "child": { "type": "reference", "name": "a" },
+        "values": [1, { "type": "literal", "value": 2, "data-type": "int" }]
+      },
+      "decoded": {
+        "type": "in",
+        "child": { "type": "reference", "id": null, "name": "a" },
+        "values": [
+          { "type": "literal", "value": 1, "data-type": null },
+          { "type": "literal", "value": 2, "data-type": "int" }
+        ]
+      },
+      "clause": "LITERALS: [ LITERAL* ]",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "in-values-literals-object",
+      "valid": true,
+      "input": {
+        "type": "in",
+        "child": { "type": "reference", "name": "a" },
+        "values": { "type": "literals", "values": [1, 2], "data-type": "int" }
+      },
+      "decoded": {
+        "type": "in",
+        "child": { "type": "reference", "id": null, "name": "a" },
+        "values": [
+          { "type": "literal", "value": 1, "data-type": "int" },
+          { "type": "literal", "value": 2, "data-type": "int" }
+        ]
+      },
+      "clause": "| { \"type\": \"literals\", \"values\": [ VALUE* ], \"data-type\": DATA_TYPE }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "not-in-values-list",
+      "valid": true,
+      "input": {
+        "type": "not-in",
+        "child": { "type": "reference", "name": "a" },
+        "values": [1, { "type": "literal", "value": 2, "data-type": "int" }]
+      },
+      "decoded": {
+        "type": "not-in",
+        "child": { "type": "reference", "id": null, "name": "a" },
+        "values": [
+          { "type": "literal", "value": 1, "data-type": null },
+          { "type": "literal", "value": 2, "data-type": "int" }
+        ]
+      },
+      "clause": "LITERALS: [ LITERAL* ]",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "not-in-values-literals-object",
+      "valid": true,
+      "input": {
+        "type": "not-in",
+        "child": { "type": "reference", "name": "a" },
+        "values": { "type": "literals", "values": [1, 2], "data-type": "int" }
+      },
+      "decoded": {
+        "type": "not-in",
+        "child": { "type": "reference", "id": null, "name": "a" },
+        "values": [
+          { "type": "literal", "value": 1, "data-type": "int" },
+          { "type": "literal", "value": 2, "data-type": "int" }
+        ]
+      },
+      "clause": "| { \"type\": \"literals\", \"values\": [ VALUE* ], \"data-type\": DATA_TYPE }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#value-expressions-1"
+    },
+    {
+      "id": "unknown-type",
+      "valid": false,
+      "input": { "type": "between", "left": { "type": "reference", "name": "a" }, "right": 34 },
+      "clause": "CMP_OP: \"lt\" | \"lt-eq\" | \"gt\" | \"gt-eq\" | \"eq\" | \"not-eq\"",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "missing-child",
+      "valid": false,
+      "input": { "type": "is-null" },
+      "clause": "| { \"type\": UNARY_OP, \"child\": EXPR }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "missing-left",
+      "valid": false,
+      "input": { "type": "lt", "right": 34 },
+      "clause": "| { \"type\": CMP_OP, \"left\": EXPR, \"right\": EXPR }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "missing-right",
+      "valid": false,
+      "input": { "type": "and", "left": { "type": "is-null", "child": { "type": "reference", "name": "a" } } },
+      "clause": "| { \"type\": BINARY_OP, \"left\": PREDICATE, \"right\": PREDICATE }",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates-1"
+    },
+    {
+      "id": "comparison-null-constant",
+      "valid": false,
+      "input": { "type": "eq", "left": { "type": "reference", "name": "a" }, "right": null },
+      "clause": "Value expressions that are the direct child of a comparison must not be either a null or NaN constant.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#comparisons"
+    },
+    {
+      "id": "set-null-constant",
+      "valid": false,
+      "input": { "type": "in", "child": { "type": "reference", "name": "a" }, "values": [1, null] },
+      "clause": "Constants must all have the same type and must be non-null and non-NaN.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#tests"
+    },
+    {
+      "id": "starts-with-null-constant",
+      "valid": false,
+      "input": { "type": "starts-with", "left": { "type": "reference", "name": "a" }, "right": null },
+      "clause": "Constants must all have the same type and must be non-null and non-NaN.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#tests"
+    },
+    {
+      "id": "literal-as-predicate",
+      "valid": false,
+      "input": { "type": "literal", "value": true },
+      "clause": "Value expressions are not valid predicates, even when the expression is expected to return a boolean value.",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/expressions-spec.md#predicates"
+    }
+  ]
+}
