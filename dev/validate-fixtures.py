@@ -60,11 +60,12 @@ def _is_partition_transforms_surface(path):
     )
 
 
-def _is_single_value_surface(path):
-    p = _rel(path)
-    return "/table-spec/single-value-serialization/" in p or p.startswith(
-        "table-spec/single-value-serialization/"
-    )
+def _single_value_surface(path):
+    p = "/" + _rel(path).lstrip("/")
+    for kind in ("binary", "json"):
+        if f"/table-spec/single-value-{kind}-serialization/" in p:
+            return kind
+    return None
 
 
 IDENTITY_TYPES = {
@@ -517,7 +518,7 @@ def _computed_value_errors(path, doc):
 
 TIMESTAMP_ZONE = re.compile(r"(Z|[+-]\d\d:\d\d)(?![\s\S])")
 UUID_TEXT = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-SCIENTIFIC = re.compile(r"-?[1-9][0-9]*E[+-]?\d+")
+SCIENTIFIC = re.compile(r"-?[0-9]+[Ee][+-]?\d+")
 
 
 def _single_value_number(type_name, value):
@@ -534,6 +535,8 @@ def _single_value_number(type_name, value):
 
 def single_value_bytes(type_name, value):
     """Recompute Appendix D binary single-value serialization bytes (uppercase hex)."""
+    if not isinstance(type_name, str):
+        raise ValueError("binary type must be a string")
     if type_name == "boolean":
         raise ValueError("boolean encode(true) is any non-zero byte, so it is not recomputed")
     if type_name == "int":
@@ -557,7 +560,10 @@ def single_value_bytes(type_name, value):
     if type_name == "date":
         if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
             raise ValueError("date must use YYYY-MM-DD")
-        days = (date.fromisoformat(value) - date(1970, 1, 1)).days
+        try:
+            days = (date.fromisoformat(value) - date(1970, 1, 1)).days
+        except ValueError as exc:
+            raise ValueError("date must be a valid calendar date") from exc
         if not -(1 << 31) <= days < (1 << 31):
             raise ValueError("date must fit 32 bits")
         return struct.pack("<i", days).hex().upper()
@@ -639,15 +645,13 @@ def _json_must_violation(type_name, parsed):
         match = re.fullmatch(r"decimal\((\d+), (-?\d+)\)", type_name)
         if match is None:
             return None  # the schema reports a malformed type string
-        precision, scale = map(int, match.groups())
+        scale = int(match.group(2))
         if scale < 0:
             if not isinstance(parsed, str) or not SCIENTIFIC.fullmatch(parsed):
                 return "a negative-scale decimal must use scientific notation"
-            mantissa, exponent = parsed.split("E")
+            exponent = re.split("[Ee]", parsed)[1]
             if int(exponent) != -scale:
                 return "the exponent must equal the negated scale"
-            if len(mantissa.lstrip("-")) > precision:
-                return f"decimal must fit precision {precision} and scale {scale}"
     return None
 
 
@@ -708,7 +712,8 @@ def _json_single_value(type_name, parsed):
         number = _single_value_number(type_name, parsed)
         try:
             # A float is binary32: round through it, so 1.00000001 reads as 1.0 and 1e39 is rejected.
-            return struct.unpack("<f", struct.pack("<f", number))[0]
+            rounded = struct.unpack("<f", struct.pack("<f", number))[0]
+            return _single_value_number(type_name, rounded)
         except OverflowError as exc:
             raise ValueError("float must fit binary32") from exc
     if type_name == "double":
@@ -731,7 +736,14 @@ def _json_single_value(type_name, parsed):
             raise ValueError(f"unsupported decimal type: {type_name!r}")
         if int(match.group(1)) >= 0:
             parse_decimal(type_name, parsed)
-        return parsed
+            return parsed
+        if not SCIENTIFIC.fullmatch(parsed):
+            return parsed  # the must check reports the notation
+        precision = int(re.match(r"decimal\((\d+)", type_name).group(1))
+        mantissa, exponent = re.split("[Ee]", parsed)
+        if len(Decimal(mantissa).as_tuple().digits) > precision:
+            raise ValueError(f"decimal must fit precision {precision}")
+        return f"{int(mantissa)}E{int(exponent):+d}"
     if type_name in (
         "date",
         "time",
@@ -783,7 +795,7 @@ def _same_map(type_name, left, right):
 
 
 def _same_decoded(left, right, type_name=None):
-    """Recursive equality that keeps booleans apart from numbers, so True never matches 1."""
+    """Recursive equality preserving JSON scalar types and the sign of zero."""
     family = type_name.get("type") if isinstance(type_name, dict) else None
     if family == "map":
         return _same_map(type_name, left, right)
@@ -804,16 +816,23 @@ def _same_decoded(left, right, type_name=None):
             and len(left) == len(right)
             and all(_same_decoded(a, b, element_type) for a, b in zip(left, right))
         )
+    if type_name in ("float", "double") and all(
+        type(value) in (int, float) for value in (left, right)
+    ):
+        return left == right and math.copysign(1.0, left) == math.copysign(1.0, right)
+    if type(left) is not type(right):
+        return False
+    if isinstance(left, float) and left == 0.0 and right == 0.0:
+        return math.copysign(1.0, left) == math.copysign(1.0, right)
     return left == right
 
 
-def _single_value_errors(path, doc, check_values=True):
+def _single_value_errors(path, doc, binary_dir, check_values=True):
     errors = []
     cases = doc.get("cases") if isinstance(doc, dict) else None
     if not isinstance(cases, list):
         return errors
 
-    binary_dir = os.path.basename(os.path.dirname(path)) == "binary"
     for index, case in enumerate(cases):
         if not isinstance(case, dict):
             continue
@@ -825,6 +844,9 @@ def _single_value_errors(path, doc, check_values=True):
         valid = case.get("valid")
 
         if binary_dir:
+            if not isinstance(type_name, str):
+                errors.append(f"{label}: input/type: binary type must be a string")
+                continue
             if valid is not True:
                 errors.append(f"{label}: binary cases must assert a valid serialization")
                 continue
@@ -927,9 +949,14 @@ def main():
     partition_transforms_validator = jsonschema.Draft202012Validator(
         _load_schema("cases.partition-transforms.schema.json")
     )
-    single_value_validator = jsonschema.Draft202012Validator(
-        _load_schema("cases.single-value-serialization.schema.json")
-    )
+    single_value_validators = {
+        "binary": jsonschema.Draft202012Validator(
+            _load_schema("cases.single-value-binary-serialization.schema.json")
+        ),
+        "json": jsonschema.Draft202012Validator(
+            _load_schema("cases.single-value-serialization.schema.json")
+        ),
+    }
 
     files = sorted(glob.glob(f"{root}/table-spec/**/cases.json", recursive=True))
     if not files:
@@ -953,8 +980,9 @@ def main():
             validators.append(types_validator)
         if _is_partition_transforms_surface(path):
             validators.append(partition_transforms_validator)
-        if _is_single_value_surface(path):
-            validators.append(single_value_validator)
+        single_value_surface = _single_value_surface(path)
+        if single_value_surface:
+            validators.append(single_value_validators[single_value_surface])
         for validator in validators:
             for err in sorted(validator.iter_errors(doc), key=str):
                 where = "/".join(str(p) for p in err.absolute_path) or "(root)"
@@ -966,10 +994,11 @@ def main():
                     path, doc, check_values=len(errors) == file_error_count
                 )
             )
-        if _is_single_value_surface(path):
+        if single_value_surface:
             errors.extend(
                 _single_value_errors(
-                    path, doc, check_values=len(errors) == file_error_count
+                    path, doc, single_value_surface == "binary",
+                    check_values=len(errors) == file_error_count,
                 )
             )
 

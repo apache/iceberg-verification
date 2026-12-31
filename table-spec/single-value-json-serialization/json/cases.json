@@ -417,7 +417,7 @@
       "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
     },
     {
-      "id": "json-decimal-exponent-too-small-two-digit-mantissa",
+      "id": "json-decimal-exponent-too-small-three-digit-mantissa",
       "valid": false,
       "input": { "type": "decimal(3, -20)", "json": "\"200E+18\"" },
       "clause": "JSON single-value serialization, decimal: Stores the string representation of the decimal value, specifically, for values with a positive scale, the number of digits to the right of the decimal point is used to indicate scale, for values with a negative scale, the scientific notation is used and the exponent must equal the negated scale",
