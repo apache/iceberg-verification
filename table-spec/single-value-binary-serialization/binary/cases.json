@@ -1,0 +1,548 @@
+{
+  "cases": [
+    {
+      "id": "boolean-false",
+      "valid": true,
+      "input": { "type": "boolean", "bytes": "00" },
+      "decoded": { "value": false },
+      "clause": "Binary single-value serialization, boolean: 0x00 for false, non-zero byte for true",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "boolean-true-01",
+      "valid": true,
+      "input": { "type": "boolean", "bytes": "01" },
+      "decoded": { "value": true },
+      "clause": "Binary single-value serialization, boolean: 0x00 for false, non-zero byte for true",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "boolean-true-ff",
+      "valid": true,
+      "input": { "type": "boolean", "bytes": "FF" },
+      "decoded": { "value": true },
+      "clause": "Binary single-value serialization, boolean: 0x00 for false, non-zero byte for true",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "int-zero",
+      "valid": true,
+      "input": { "type": "int", "bytes": "00000000" },
+      "decoded": { "value": 0 },
+      "clause": "Binary single-value serialization, int: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "int-one",
+      "valid": true,
+      "input": { "type": "int", "bytes": "01000000" },
+      "decoded": { "value": 1 },
+      "clause": "Binary single-value serialization, int: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "int-minus-one",
+      "valid": true,
+      "input": { "type": "int", "bytes": "FFFFFFFF" },
+      "decoded": { "value": -1 },
+      "clause": "Binary single-value serialization, int: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "int-typical",
+      "valid": true,
+      "input": { "type": "int", "bytes": "22000000" },
+      "decoded": { "value": 34 },
+      "clause": "Binary single-value serialization, int: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "int-min",
+      "valid": true,
+      "input": { "type": "int", "bytes": "00000080" },
+      "decoded": { "value": -2147483648 },
+      "clause": "Binary single-value serialization, int: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "int-max",
+      "valid": true,
+      "input": { "type": "int", "bytes": "FFFFFF7F" },
+      "decoded": { "value": 2147483647 },
+      "clause": "Binary single-value serialization, int: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "long-zero",
+      "valid": true,
+      "input": { "type": "long", "bytes": "0000000000000000" },
+      "decoded": { "value": "0" },
+      "clause": "Binary single-value serialization, long: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "long-one",
+      "valid": true,
+      "input": { "type": "long", "bytes": "0100000000000000" },
+      "decoded": { "value": "1" },
+      "clause": "Binary single-value serialization, long: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "long-minus-one",
+      "valid": true,
+      "input": { "type": "long", "bytes": "FFFFFFFFFFFFFFFF" },
+      "decoded": { "value": "-1" },
+      "clause": "Binary single-value serialization, long: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "long-typical",
+      "valid": true,
+      "input": { "type": "long", "bytes": "8C553E32F321682A" },
+      "decoded": { "value": "3055729675574597004" },
+      "clause": "Binary single-value serialization, long: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "long-min",
+      "valid": true,
+      "input": { "type": "long", "bytes": "0000000000000080" },
+      "decoded": { "value": "-9223372036854775808" },
+      "clause": "Binary single-value serialization, long: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "long-max",
+      "valid": true,
+      "input": { "type": "long", "bytes": "FFFFFFFFFFFFFF7F" },
+      "decoded": { "value": "9223372036854775807" },
+      "clause": "Binary single-value serialization, long: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "float-zero",
+      "valid": true,
+      "input": { "type": "float", "bytes": "00000000" },
+      "decoded": { "value": 0.0 },
+      "clause": "Binary single-value serialization, float: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "float-one",
+      "valid": true,
+      "input": { "type": "float", "bytes": "0000803F" },
+      "decoded": { "value": 1.0 },
+      "clause": "Binary single-value serialization, float: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "float-minus-one-point-five",
+      "valid": true,
+      "input": { "type": "float", "bytes": "0000C0BF" },
+      "decoded": { "value": -1.5 },
+      "clause": "Binary single-value serialization, float: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "float-smallest-subnormal",
+      "valid": true,
+      "input": { "type": "float", "bytes": "01000000" },
+      "decoded": { "value": 1.401298464324817e-45 },
+      "clause": "Binary single-value serialization, float: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "float-largest-finite",
+      "valid": true,
+      "input": { "type": "float", "bytes": "FFFF7F7F" },
+      "decoded": { "value": 3.4028234663852886e38 },
+      "clause": "Binary single-value serialization, float: Stored as 4-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "double-zero",
+      "valid": true,
+      "input": { "type": "double", "bytes": "0000000000000000" },
+      "decoded": { "value": 0.0 },
+      "clause": "Binary single-value serialization, double: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "double-one",
+      "valid": true,
+      "input": { "type": "double", "bytes": "000000000000F03F" },
+      "decoded": { "value": 1.0 },
+      "clause": "Binary single-value serialization, double: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "double-minus-one-point-five",
+      "valid": true,
+      "input": { "type": "double", "bytes": "000000000000F8BF" },
+      "decoded": { "value": -1.5 },
+      "clause": "Binary single-value serialization, double: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "double-smallest-subnormal",
+      "valid": true,
+      "input": { "type": "double", "bytes": "0100000000000000" },
+      "decoded": { "value": 5e-324 },
+      "clause": "Binary single-value serialization, double: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "double-largest-finite",
+      "valid": true,
+      "input": { "type": "double", "bytes": "FFFFFFFFFFFFEF7F" },
+      "decoded": { "value": 1.7976931348623157e308 },
+      "clause": "Binary single-value serialization, double: Stored as 8-byte little-endian",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "date-epoch",
+      "valid": true,
+      "input": { "type": "date", "bytes": "00000000" },
+      "decoded": { "value": "1970-01-01" },
+      "clause": "Binary single-value serialization, date: Stores days from the 1970-01-01 in an 4-byte little-endian int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "date-minus-one-day",
+      "valid": true,
+      "input": { "type": "date", "bytes": "FFFFFFFF" },
+      "decoded": { "value": "1969-12-31" },
+      "clause": "Binary single-value serialization, date: Stores days from the 1970-01-01 in an 4-byte little-endian int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "date-typical",
+      "valid": true,
+      "input": { "type": "date", "bytes": "4E440000" },
+      "decoded": { "value": "2017-11-16" },
+      "clause": "Binary single-value serialization, date: Stores days from the 1970-01-01 in an 4-byte little-endian int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "date-min",
+      "valid": true,
+      "input": { "type": "date", "bytes": "C606F5FF" },
+      "decoded": { "value": "0001-01-01" },
+      "clause": "Binary single-value serialization, date: Stores days from the 1970-01-01 in an 4-byte little-endian int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "date-max",
+      "valid": true,
+      "input": { "type": "date", "bytes": "A0C02C00" },
+      "decoded": { "value": "9999-12-31" },
+      "clause": "Binary single-value serialization, date: Stores days from the 1970-01-01 in an 4-byte little-endian int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "time-midnight",
+      "valid": true,
+      "input": { "type": "time", "bytes": "0000000000000000" },
+      "decoded": { "value": "00:00:00" },
+      "clause": "Binary single-value serialization, time: Stores microseconds from midnight in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "time-max",
+      "valid": true,
+      "input": { "type": "time", "bytes": "FF5FD71D14000000" },
+      "decoded": { "value": "23:59:59.999999" },
+      "clause": "Binary single-value serialization, time: Stores microseconds from midnight in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-epoch",
+      "valid": true,
+      "input": { "type": "timestamp", "bytes": "0000000000000000" },
+      "decoded": { "value": "1970-01-01T00:00:00" },
+      "clause": "Binary single-value serialization, timestamp: Stores microseconds from 1970-01-01 00:00:00.000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-one-unit-before",
+      "valid": true,
+      "input": { "type": "timestamp", "bytes": "FFFFFFFFFFFFFFFF" },
+      "decoded": { "value": "1969-12-31T23:59:59.999999" },
+      "clause": "Binary single-value serialization, timestamp: Stores microseconds from 1970-01-01 00:00:00.000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-typical",
+      "valid": true,
+      "input": { "type": "timestamp", "bytes": "40A5282D215E0500" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456" },
+      "clause": "Binary single-value serialization, timestamp: Stores microseconds from 1970-01-01 00:00:00.000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-min",
+      "valid": true,
+      "input": { "type": "timestamp", "bytes": "0040D400014023FF" },
+      "decoded": { "value": "0001-01-01T00:00:00" },
+      "clause": "Binary single-value serialization, timestamp: Stores microseconds from 1970-01-01 00:00:00.000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-max",
+      "valid": true,
+      "input": { "type": "timestamp", "bytes": "FF5F73CC0C448403" },
+      "decoded": { "value": "9999-12-31T23:59:59.999999" },
+      "clause": "Binary single-value serialization, timestamp: Stores microseconds from 1970-01-01 00:00:00.000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-epoch",
+      "valid": true,
+      "input": { "type": "timestamptz", "bytes": "0000000000000000" },
+      "decoded": { "value": "1970-01-01T00:00:00Z" },
+      "clause": "Binary single-value serialization, timestamptz: Stores microseconds from 1970-01-01 00:00:00.000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-one-unit-before",
+      "valid": true,
+      "input": { "type": "timestamptz", "bytes": "FFFFFFFFFFFFFFFF" },
+      "decoded": { "value": "1969-12-31T23:59:59.999999Z" },
+      "clause": "Binary single-value serialization, timestamptz: Stores microseconds from 1970-01-01 00:00:00.000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-typical",
+      "valid": true,
+      "input": { "type": "timestamptz", "bytes": "40A5282D215E0500" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456Z" },
+      "clause": "Binary single-value serialization, timestamptz: Stores microseconds from 1970-01-01 00:00:00.000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-min",
+      "valid": true,
+      "input": { "type": "timestamptz", "bytes": "0040D400014023FF" },
+      "decoded": { "value": "0001-01-01T00:00:00Z" },
+      "clause": "Binary single-value serialization, timestamptz: Stores microseconds from 1970-01-01 00:00:00.000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-max",
+      "valid": true,
+      "input": { "type": "timestamptz", "bytes": "FF5F73CC0C448403" },
+      "decoded": { "value": "9999-12-31T23:59:59.999999Z" },
+      "clause": "Binary single-value serialization, timestamptz: Stores microseconds from 1970-01-01 00:00:00.000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-ns-epoch",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "bytes": "0000000000000000" },
+      "decoded": { "value": "1970-01-01T00:00:00.000000000" },
+      "clause": "Binary single-value serialization, timestamp_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-ns-one-unit-before",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "bytes": "FFFFFFFFFFFFFFFF" },
+      "decoded": { "value": "1969-12-31T23:59:59.999999999" },
+      "clause": "Binary single-value serialization, timestamp_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-ns-typical",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "bytes": "1585C56698B1F714" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456789" },
+      "clause": "Binary single-value serialization, timestamp_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-ns-min",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "bytes": "0000000000000080" },
+      "decoded": { "value": "1677-09-21T00:12:43.145224192" },
+      "clause": "Binary single-value serialization, timestamp_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamp-ns-max",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "bytes": "FFFFFFFFFFFFFF7F" },
+      "decoded": { "value": "2262-04-11T23:47:16.854775807" },
+      "clause": "Binary single-value serialization, timestamp_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-ns-epoch",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "bytes": "0000000000000000" },
+      "decoded": { "value": "1970-01-01T00:00:00.000000000Z" },
+      "clause": "Binary single-value serialization, timestamptz_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-ns-one-unit-before",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "bytes": "FFFFFFFFFFFFFFFF" },
+      "decoded": { "value": "1969-12-31T23:59:59.999999999Z" },
+      "clause": "Binary single-value serialization, timestamptz_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-ns-typical",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "bytes": "1585C56698B1F714" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456789Z" },
+      "clause": "Binary single-value serialization, timestamptz_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-ns-min",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "bytes": "0000000000000080" },
+      "decoded": { "value": "1677-09-21T00:12:43.145224192Z" },
+      "clause": "Binary single-value serialization, timestamptz_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "timestamptz-ns-max",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "bytes": "FFFFFFFFFFFFFF7F" },
+      "decoded": { "value": "2262-04-11T23:47:16.854775807Z" },
+      "clause": "Binary single-value serialization, timestamptz_ns: Stores nanoseconds from 1970-01-01 00:00:00.000000000 UTC in an 8-byte little-endian long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "string-empty",
+      "valid": true,
+      "input": { "type": "string", "bytes": "" },
+      "decoded": { "value": "" },
+      "clause": "Binary single-value serialization, string: UTF-8 bytes (without length)",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "string-ascii",
+      "valid": true,
+      "input": { "type": "string", "bytes": "69636562657267" },
+      "decoded": { "value": "iceberg" },
+      "clause": "Binary single-value serialization, string: UTF-8 bytes (without length)",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "string-multibyte",
+      "valid": true,
+      "input": { "type": "string", "bytes": "636166C3A9F09FA78A" },
+      "decoded": { "value": "café🧊" },
+      "clause": "Binary single-value serialization, string: UTF-8 bytes (without length)",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "uuid-example",
+      "valid": true,
+      "input": { "type": "uuid", "bytes": "F79C3E09677C4BBDA4793F349CB785E7" },
+      "decoded": { "value": "f79c3e09-677c-4bbd-a479-3f349cb785e7" },
+      "clause": "Binary single-value serialization, uuid: 16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "uuid-zero",
+      "valid": true,
+      "input": { "type": "uuid", "bytes": "00000000000000000000000000000000" },
+      "decoded": { "value": "00000000-0000-0000-0000-000000000000" },
+      "clause": "Binary single-value serialization, uuid: 16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "uuid-max",
+      "valid": true,
+      "input": { "type": "uuid", "bytes": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" },
+      "decoded": { "value": "ffffffff-ffff-ffff-ffff-ffffffffffff" },
+      "clause": "Binary single-value serialization, uuid: 16-byte big-endian value, see example in Appendix B",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "binary-empty",
+      "valid": true,
+      "input": { "type": "binary", "bytes": "" },
+      "decoded": { "value": "" },
+      "clause": "Binary single-value serialization, binary: Binary value (without length)",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "binary-typical",
+      "valid": true,
+      "input": { "type": "binary", "bytes": "000102FF" },
+      "decoded": { "value": "000102FF" },
+      "clause": "Binary single-value serialization, binary: Binary value (without length)",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "fixed-1",
+      "valid": true,
+      "input": { "type": "fixed[1]", "bytes": "FF" },
+      "decoded": { "value": "FF" },
+      "clause": "Binary single-value serialization, fixed[1]: Binary value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "decimal-one",
+      "valid": true,
+      "input": { "type": "decimal(9, 2)", "bytes": "01" },
+      "decoded": { "value": "0.01" },
+      "clause": "Binary single-value serialization, decimal(9, 2): Stores unscaled value as two’s-complement big-endian binary, using the minimum number of bytes for the value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "decimal-minus-one",
+      "valid": true,
+      "input": { "type": "decimal(9, 2)", "bytes": "FF" },
+      "decoded": { "value": "-0.01" },
+      "clause": "Binary single-value serialization, decimal(9, 2): Stores unscaled value as two’s-complement big-endian binary, using the minimum number of bytes for the value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "decimal-127",
+      "valid": true,
+      "input": { "type": "decimal(9, 2)", "bytes": "7F" },
+      "decoded": { "value": "1.27" },
+      "clause": "Binary single-value serialization, decimal(9, 2): Stores unscaled value as two’s-complement big-endian binary, using the minimum number of bytes for the value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "decimal-128",
+      "valid": true,
+      "input": { "type": "decimal(9, 2)", "bytes": "0080" },
+      "decoded": { "value": "1.28" },
+      "clause": "Binary single-value serialization, decimal(9, 2): Stores unscaled value as two’s-complement big-endian binary, using the minimum number of bytes for the value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "decimal-minus-128",
+      "valid": true,
+      "input": { "type": "decimal(9, 2)", "bytes": "80" },
+      "decoded": { "value": "-1.28" },
+      "clause": "Binary single-value serialization, decimal(9, 2): Stores unscaled value as two’s-complement big-endian binary, using the minimum number of bytes for the value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "decimal-minus-129",
+      "valid": true,
+      "input": { "type": "decimal(9, 2)", "bytes": "FF7F" },
+      "decoded": { "value": "-1.29" },
+      "clause": "Binary single-value serialization, decimal(9, 2): Stores unscaled value as two’s-complement big-endian binary, using the minimum number of bytes for the value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    },
+    {
+      "id": "decimal-38-max",
+      "valid": true,
+      "input": { "type": "decimal(38, 10)", "bytes": "4B3B4CA85A86C47A098A223FFFFFFFFF" },
+      "decoded": { "value": "9999999999999999999999999999.9999999999" },
+      "clause": "Binary single-value serialization, decimal(38, 10): Stores unscaled value as two’s-complement big-endian binary, using the minimum number of bytes for the value",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#binary-single-value-serialization"
+    }
+  ]
+}

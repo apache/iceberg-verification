@@ -1,0 +1,427 @@
+{
+  "cases": [
+    {
+      "id": "json-boolean-true",
+      "valid": true,
+      "input": { "type": "boolean", "json": "true" },
+      "decoded": { "value": true },
+      "clause": "JSON single-value serialization, boolean: JSON boolean",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-boolean-false",
+      "valid": true,
+      "input": { "type": "boolean", "json": "false" },
+      "decoded": { "value": false },
+      "clause": "JSON single-value serialization, boolean: JSON boolean",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-int-example",
+      "valid": true,
+      "input": { "type": "int", "json": "34" },
+      "decoded": { "value": 34 },
+      "clause": "JSON single-value serialization, int: JSON int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-long-example",
+      "valid": true,
+      "input": { "type": "long", "json": "34" },
+      "decoded": { "value": "34" },
+      "clause": "JSON single-value serialization, long: JSON long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-long-max",
+      "valid": true,
+      "input": { "type": "long", "json": "9223372036854775807" },
+      "decoded": { "value": "9223372036854775807" },
+      "clause": "JSON single-value serialization, long: JSON long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-long-min",
+      "valid": true,
+      "input": { "type": "long", "json": "-9223372036854775808" },
+      "decoded": { "value": "-9223372036854775808" },
+      "clause": "JSON single-value serialization, long: JSON long",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-float-example",
+      "valid": true,
+      "input": { "type": "float", "json": "1.0" },
+      "decoded": { "value": 1.0 },
+      "clause": "JSON single-value serialization, float: JSON number",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-double-example",
+      "valid": true,
+      "input": { "type": "double", "json": "1.0" },
+      "decoded": { "value": 1.0 },
+      "clause": "JSON single-value serialization, double: JSON number",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-decimal-positive-scale",
+      "valid": true,
+      "input": { "type": "decimal(4, 2)", "json": "\"14.20\"" },
+      "decoded": { "value": "14.20" },
+      "clause": "JSON single-value serialization, decimal(4, 2): Stores the string representation of the decimal value, specifically, for values with a positive scale, the number of digits to the right of the decimal point is used to indicate scale, for values with a negative scale, the scientific notation is used and the exponent must equal the negated scale",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-decimal-negative-scale",
+      "valid": true,
+      "input": { "type": "decimal(1, -20)", "json": "\"2E+20\"" },
+      "decoded": { "value": "2E+20" },
+      "clause": "JSON single-value serialization, decimal(1, -20): Stores the string representation of the decimal value, specifically, for values with a positive scale, the number of digits to the right of the decimal point is used to indicate scale, for values with a negative scale, the scientific notation is used and the exponent must equal the negated scale",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-date-example",
+      "valid": true,
+      "input": { "type": "date", "json": "\"2017-11-16\"" },
+      "decoded": { "value": "2017-11-16" },
+      "clause": "JSON single-value serialization, date: Stores ISO-8601 standard date",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-time-example",
+      "valid": true,
+      "input": { "type": "time", "json": "\"22:31:08.123456\"" },
+      "decoded": { "value": "22:31:08.123456" },
+      "clause": "JSON single-value serialization, time: Stores ISO-8601 standard time with microsecond precision",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-example",
+      "valid": true,
+      "input": { "type": "timestamp", "json": "\"2017-11-16T22:31:08.123456\"" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456" },
+      "clause": "JSON single-value serialization, timestamp: Stores ISO-8601 standard timestamp with microsecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-example",
+      "valid": true,
+      "input": { "type": "timestamptz", "json": "\"2017-11-16T22:31:08.123456+00:00\"" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456Z" },
+      "clause": "JSON single-value serialization, timestamptz: Stores ISO-8601 standard timestamp with microsecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-ns-example",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "json": "\"2017-11-16T22:31:08.123456789\"" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456789" },
+      "clause": "JSON single-value serialization, timestamp_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-ns-example",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "json": "\"2017-11-16T22:31:08.123456789+00:00\"" },
+      "decoded": { "value": "2017-11-16T22:31:08.123456789Z" },
+      "clause": "JSON single-value serialization, timestamptz_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-string-example",
+      "valid": true,
+      "input": { "type": "string", "json": "\"iceberg\"" },
+      "decoded": { "value": "iceberg" },
+      "clause": "JSON single-value serialization, string: JSON string",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-string-empty",
+      "valid": true,
+      "input": { "type": "string", "json": "\"\"" },
+      "decoded": { "value": "" },
+      "clause": "JSON single-value serialization, string: JSON string",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-string-multibyte",
+      "valid": true,
+      "input": { "type": "string", "json": "\"café🧊\"" },
+      "decoded": { "value": "café🧊" },
+      "clause": "JSON single-value serialization, string: JSON string",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-uuid-example",
+      "valid": true,
+      "input": { "type": "uuid", "json": "\"f79c3e09-677c-4bbd-a479-3f349cb785e7\"" },
+      "decoded": { "value": "f79c3e09-677c-4bbd-a479-3f349cb785e7" },
+      "clause": "JSON single-value serialization, uuid: Stores the lowercase uuid string",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-fixed-example",
+      "valid": true,
+      "input": { "type": "fixed[4]", "json": "\"000102ff\"" },
+      "decoded": { "value": "000102FF" },
+      "clause": "JSON single-value serialization, fixed[4]: Stored as a hexadecimal string",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-binary-example",
+      "valid": true,
+      "input": { "type": "binary", "json": "\"000102ff\"" },
+      "decoded": { "value": "000102FF" },
+      "clause": "JSON single-value serialization, binary: Stored as a hexadecimal string",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-binary-empty",
+      "valid": true,
+      "input": { "type": "binary", "json": "\"\"" },
+      "decoded": { "value": "" },
+      "clause": "JSON single-value serialization, binary: Stored as a hexadecimal string",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-struct-example",
+      "valid": true,
+      "input": {
+        "type": {
+          "type": "struct",
+          "fields": [
+            { "id": 1, "name": "a", "required": true, "type": "int" },
+            { "id": 2, "name": "b", "required": false, "type": "string" }
+          ]
+        },
+        "json": "{\"1\": 1, \"2\": \"bar\"}"
+      },
+      "decoded": { "value": { "1": 1, "2": "bar" } },
+      "clause": "JSON single-value serialization, struct: Stores struct fields using the field ID as the JSON field name; field values are stored using this JSON single-value format",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-list-of-long",
+      "valid": true,
+      "input": {
+        "type": { "type": "list", "element-id": 2, "element-required": true, "element": "long" },
+        "json": "[1, 2]"
+      },
+      "decoded": { "value": ["1", "2"] },
+      "clause": "JSON single-value serialization, list: Stores a JSON array of values that are serialized using this JSON single-value format",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-map-string-int",
+      "valid": true,
+      "input": {
+        "type": { "type": "map", "key-id": 3, "key": "string", "value-id": 4, "value-required": true, "value": "int" },
+        "json": "{\"keys\": [\"a\", \"b\"], \"values\": [1, 2]}"
+      },
+      "decoded": { "value": { "keys": ["a", "b"], "values": [1, 2] } },
+      "clause": "JSON single-value serialization, map: Stores arrays of keys and values; individual keys and values are serialized using this JSON single-value format",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-int-min",
+      "valid": true,
+      "input": { "type": "int", "json": "-2147483648" },
+      "decoded": { "value": -2147483648 },
+      "clause": "JSON single-value serialization, int: JSON int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-int-max",
+      "valid": true,
+      "input": { "type": "int", "json": "2147483647" },
+      "decoded": { "value": 2147483647 },
+      "clause": "JSON single-value serialization, int: JSON int",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-float-largest-finite",
+      "valid": true,
+      "input": { "type": "float", "json": "3.4028235e38" },
+      "decoded": { "value": 3.4028234663852886e38 },
+      "clause": "JSON single-value serialization, float: JSON number",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-float-smallest-subnormal",
+      "valid": true,
+      "input": { "type": "float", "json": "1.4e-45" },
+      "decoded": { "value": 1.401298464324817e-45 },
+      "clause": "JSON single-value serialization, float: JSON number",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-double-largest-finite",
+      "valid": true,
+      "input": { "type": "double", "json": "1.7976931348623157e308" },
+      "decoded": { "value": 1.7976931348623157e308 },
+      "clause": "JSON single-value serialization, double: JSON number",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-double-smallest-subnormal",
+      "valid": true,
+      "input": { "type": "double", "json": "5e-324" },
+      "decoded": { "value": 5e-324 },
+      "clause": "JSON single-value serialization, double: JSON number",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-date-min",
+      "valid": true,
+      "input": { "type": "date", "json": "\"0001-01-01\"" },
+      "decoded": { "value": "0001-01-01" },
+      "clause": "JSON single-value serialization, date: Stores ISO-8601 standard date",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-date-max",
+      "valid": true,
+      "input": { "type": "date", "json": "\"9999-12-31\"" },
+      "decoded": { "value": "9999-12-31" },
+      "clause": "JSON single-value serialization, date: Stores ISO-8601 standard date",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-time-midnight",
+      "valid": true,
+      "input": { "type": "time", "json": "\"00:00:00\"" },
+      "decoded": { "value": "00:00:00" },
+      "clause": "JSON single-value serialization, time: Stores ISO-8601 standard time with microsecond precision",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-time-max",
+      "valid": true,
+      "input": { "type": "time", "json": "\"23:59:59.999999\"" },
+      "decoded": { "value": "23:59:59.999999" },
+      "clause": "JSON single-value serialization, time: Stores ISO-8601 standard time with microsecond precision",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-min",
+      "valid": true,
+      "input": { "type": "timestamp", "json": "\"0001-01-01T00:00:00\"" },
+      "decoded": { "value": "0001-01-01T00:00:00" },
+      "clause": "JSON single-value serialization, timestamp: Stores ISO-8601 standard timestamp with microsecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-max",
+      "valid": true,
+      "input": { "type": "timestamp", "json": "\"9999-12-31T23:59:59.999999\"" },
+      "decoded": { "value": "9999-12-31T23:59:59.999999" },
+      "clause": "JSON single-value serialization, timestamp: Stores ISO-8601 standard timestamp with microsecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-min",
+      "valid": true,
+      "input": { "type": "timestamptz", "json": "\"0001-01-01T00:00:00+00:00\"" },
+      "decoded": { "value": "0001-01-01T00:00:00Z" },
+      "clause": "JSON single-value serialization, timestamptz: Stores ISO-8601 standard timestamp with microsecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-max",
+      "valid": true,
+      "input": { "type": "timestamptz", "json": "\"9999-12-31T23:59:59.999999+00:00\"" },
+      "decoded": { "value": "9999-12-31T23:59:59.999999Z" },
+      "clause": "JSON single-value serialization, timestamptz: Stores ISO-8601 standard timestamp with microsecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-ns-min",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "json": "\"1677-09-21T00:12:43.145224192\"" },
+      "decoded": { "value": "1677-09-21T00:12:43.145224192" },
+      "clause": "JSON single-value serialization, timestamp_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-ns-max",
+      "valid": true,
+      "input": { "type": "timestamp_ns", "json": "\"2262-04-11T23:47:16.854775807\"" },
+      "decoded": { "value": "2262-04-11T23:47:16.854775807" },
+      "clause": "JSON single-value serialization, timestamp_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-ns-min",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "json": "\"1677-09-21T00:12:43.145224192+00:00\"" },
+      "decoded": { "value": "1677-09-21T00:12:43.145224192Z" },
+      "clause": "JSON single-value serialization, timestamptz_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-ns-max",
+      "valid": true,
+      "input": { "type": "timestamptz_ns", "json": "\"2262-04-11T23:47:16.854775807+00:00\"" },
+      "decoded": { "value": "2262-04-11T23:47:16.854775807Z" },
+      "clause": "JSON single-value serialization, timestamptz_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-with-offset",
+      "valid": false,
+      "input": { "type": "timestamp", "json": "\"2017-11-16T22:31:08.123456+00:00\"" },
+      "clause": "JSON single-value serialization, timestamp: Stores ISO-8601 standard timestamp with microsecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamp-ns-with-offset",
+      "valid": false,
+      "input": { "type": "timestamp_ns", "json": "\"2017-11-16T22:31:08.123456789+00:00\"" },
+      "clause": "JSON single-value serialization, timestamp_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must not include a zone offset",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-without-offset",
+      "valid": false,
+      "input": { "type": "timestamptz", "json": "\"2017-11-16T22:31:08.123456\"" },
+      "clause": "JSON single-value serialization, timestamptz: Stores ISO-8601 standard timestamp with microsecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-with-non-utc-offset",
+      "valid": false,
+      "input": { "type": "timestamptz", "json": "\"2017-11-16T22:31:08.123456+01:00\"" },
+      "clause": "JSON single-value serialization, timestamptz: Stores ISO-8601 standard timestamp with microsecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-ns-without-offset",
+      "valid": false,
+      "input": { "type": "timestamptz_ns", "json": "\"2017-11-16T22:31:08.123456789\"" },
+      "clause": "JSON single-value serialization, timestamptz_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-timestamptz-ns-with-non-utc-offset",
+      "valid": false,
+      "input": { "type": "timestamptz_ns", "json": "\"2017-11-16T22:31:08.123456789+01:00\"" },
+      "clause": "JSON single-value serialization, timestamptz_ns: Stores ISO-8601 standard timestamp with nanosecond precision; must include a zone offset and it must be '+00:00'",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-decimal-exponent-too-small",
+      "valid": false,
+      "input": { "type": "decimal(3, -20)", "json": "\"2E+19\"" },
+      "clause": "JSON single-value serialization, decimal: Stores the string representation of the decimal value, specifically, for values with a positive scale, the number of digits to the right of the decimal point is used to indicate scale, for values with a negative scale, the scientific notation is used and the exponent must equal the negated scale",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    },
+    {
+      "id": "json-decimal-exponent-too-small-three-digit-mantissa",
+      "valid": false,
+      "input": { "type": "decimal(3, -20)", "json": "\"200E+18\"" },
+      "clause": "JSON single-value serialization, decimal: Stores the string representation of the decimal value, specifically, for values with a positive scale, the number of digits to the right of the decimal point is used to indicate scale, for values with a negative scale, the scientific notation is used and the exponent must equal the negated scale",
+      "spec_ref": "https://github.com/apache/iceberg/blob/8224af8c6628099564f01240072cf823d5f4a9b5/format/spec.md#json-single-value-serialization"
+    }
+  ]
+}
