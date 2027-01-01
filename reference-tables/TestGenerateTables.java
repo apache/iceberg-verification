@@ -37,7 +37,10 @@ import org.apache.parquet.hadoop.util.HadoopInputFile;
 import org.apache.parquet.schema.GroupType;
 import org.apache.parquet.schema.MessageType;
 
-/** Run from reference-tables with the same classpath as GenerateTables. */
+/**
+ * Run from reference-tables with the classpath of GenerateTables plus
+ * org.apache.hadoop:hadoop-mapreduce-client-core 3.4.1, which Parquet's file reader needs.
+ */
 public class TestGenerateTables {
   public static void main(String[] args) throws IOException {
     JsonNode input =
