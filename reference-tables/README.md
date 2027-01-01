@@ -34,7 +34,7 @@ exactly the rows in the table's `expected/scan.json`. Bytes are not compared.
 
 ## Size
 
-A table should stay under 100 KB. The ones here are 16 KB to 68 KB.
+A table should stay under 100 KB. The ones here are 15 KB to 68 KB.
 
 Size tracks commit count, and almost nothing else. A commit costs roughly 12 to
 14 KB, most of it the manifest and manifest list it produces. Rows are close to
@@ -185,9 +185,20 @@ symlink, and the consumer symlink is removed first. The generated `data/` and
 `metadata/` directories then replace the table's own, which are removed first so
 no earlier UUID-named files remain.
 
-Data files and position delete files are GZIP-compressed although each table
-sets `write.parquet.compression-codec` to `zstd`, because the generator builds
-the Parquet writers without the table's properties.
+The Input may set table `properties`. The generator stores string values as given
+and serializes other values, such as a name mapping, as compact JSON.
+
+For an unpartitioned table, a single-file append may specify a `file-schema` in
+Iceberg's schema JSON format. Its rows use the file schema's field IDs. The
+optional `without-field-ids` array lists integer IDs of top-level primitive
+columns to write without IDs. The generator uses parquet-mr's example writer
+for these files. They are uncompressed and their manifest entries carry a
+record count and no column metrics.
+
+Data files written by Iceberg's writer and position delete files are
+GZIP-compressed although each table sets `write.parquet.compression-codec` to
+`zstd`, because the generator builds the Parquet writers without the table's
+properties.
 
 ## Naming
 
@@ -299,7 +310,9 @@ against the same read with no Iceberg library and against scans with PyIceberg
 and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
 the row lineage columns returns the same rows. The rows of
 `v3/variant-parquet-data` were also derived from its Input, with each object's
-fields sorted by name, and iceberg-go 07cb805 decodes the same ten values.
+fields sorted by name, and iceberg-go 07cb805 decodes the same ten values. For
+`v2/partial-field-ids-parquet-data`, the table's README describes how the rows
+were derived from the Input and checked against the Parquet file.
 
 ### Variant values
 
