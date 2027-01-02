@@ -178,6 +178,20 @@ public class GenerateTables {
         overwrite(table, commit.get("overwrite"));
         continue;
       }
+      if (commit.has("upgrade-format-version")) {
+        table
+            .updateProperties()
+            .set(TableProperties.FORMAT_VERSION, commit.get("upgrade-format-version").asText())
+            .commit();
+        continue;
+      }
+      if (commit.has("delete-data-file")) {
+        table
+            .newDelete()
+            .deleteFile(liveDataFile(table, commit.get("delete-data-file").asText()))
+            .commit();
+        continue;
+      }
       if (commit.has("rewrite-manifests")) {
         // Merges every live data manifest into one, so its entries are rewritten as EXISTING.
         table.rewriteManifests().clusterBy(file -> "all").commit();
@@ -365,7 +379,8 @@ public class GenerateTables {
       for (FileScanTask task : tasks) {
         if (task.file().location().endsWith("/data/" + tag + ".parquet")) {
           if (!task.deletes().isEmpty()) {
-            throw new IllegalArgumentException("Data file " + tag + " already has deletes");
+            throw new IllegalArgumentException(
+                "Data file " + tag + " has deletes; this commit needs a data file without any");
           }
           target = task.file();
         }

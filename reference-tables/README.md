@@ -160,9 +160,13 @@ data files of one append, the row positions of one data file that a deletion
 vector deletes, the row positions of one or more data files that a position
 delete file deletes, optionally with data files added in the same commit, the
 updates of a schema change, a data file that replaces another in an overwrite,
-or a rewrite that merges the live data manifests into one. The generator reads
-that input, creates the table with `HadoopTables`, and commits each in turn,
-writing a deletion vector with Iceberg's `BaseDVFileWriter` in a row delta, and a
+a rewrite that merges the live data manifests into one, an upgrade of the format
+version, or the deletion of a data file. The Input's `format-version` is the
+version the table is created at, so a table that is upgraded is listed in
+`index.json`, and kept under the directory, for the version it ends at. The
+generator reads that input, creates the table with `HadoopTables`, and commits
+each in turn, writing a deletion vector with Iceberg's `BaseDVFileWriter` in a
+row delta, and a
 position delete file with Iceberg's Parquet position delete writer in a row delta
 that also adds the commit's data files. Iceberg Java 1.11.0 does not set a
 position delete file's `referenced_data_file`, so the generator sets it when
@@ -298,8 +302,12 @@ against the same read with no Iceberg library and against scans with PyIceberg
 0.11.0. The rows of `v3/row-lineage-parquet-data` were derived from its Input
 and the spec's inheritance rules, and an Iceberg Java 1.11.0 scan that projects
 the row lineage columns returns the same rows. The rows of
-`v3/variant-parquet-data` were also derived from its Input, with each object's
-fields sorted by name, and iceberg-go 07cb805 decodes the same ten values.
+`v3/upgraded-row-lineage-parquet-data` were derived the same way and match a
+read with no Iceberg library that assigns `first_row_id` by inheritance, and
+scans with Iceberg Java 1.11.0, DuckDB 2.0.1 and iceberg-go 9aaf0b9. The rows
+of `v3/variant-parquet-data` were also derived from its Input, with each
+object's fields sorted by name, and iceberg-go 07cb805 decodes the same ten
+values.
 
 ### Variant values
 
